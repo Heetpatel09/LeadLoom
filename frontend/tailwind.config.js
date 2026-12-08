@@ -1,0 +1,1 @@
+export default { content: ['./index.html', './src/**/*.{js,jsx}'], theme: { extend: { colors: { charcoal: '#484747', cyan: '#2D898B', alice: '#DBEEFA' }, fontFamily: { sans: ['Inter', 'sans-serif'] } } }, plugins: [] };

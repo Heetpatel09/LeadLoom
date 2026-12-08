@@ -1,0 +1,6 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@layer base { body { @apply m-0 bg-alice font-sans text-charcoal; } input, select { @apply w-full rounded border border-slate-300 bg-white px-3 py-2; } button { @apply rounded px-4 py-2 font-medium transition; } }
+@layer components { .card { @apply rounded-lg bg-white p-6 shadow-sm; } .primary { @apply bg-cyan text-white hover:bg-cyan/90 disabled:opacity-50; } .secondary { @apply border border-cyan text-cyan hover:bg-alice; } .danger { @apply bg-red-600 text-white hover:bg-red-700; } .message { @apply mt-3 rounded p-3 text-sm; } .error { @apply bg-red-50 text-red-700; } .success { @apply bg-emerald-50 text-emerald-700; } }

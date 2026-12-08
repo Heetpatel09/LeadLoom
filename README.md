@@ -2,7 +2,7 @@
 
 LeadLoom is a planned B2B sales and marketing intelligence platform for a jewellery ERP provider. It follows the MarketPulse specification and is intended to use MongoDB, Express.js, React.js, Node.js, and Socket.IO.
 
-**Current status:** Task-00 documentation baseline complete. The repository contains directories and Markdown design records only; application source code, dependencies, servers, and tests have not been added.
+**Current status:** Module 1 authentication, user management, and RBAC are implemented. Backend API tests run against an isolated in-memory MongoDB; a real MongoDB instance has not been connected during this task.
 
 ## Scope & Build Approach
 - **Full Feature Target:** All 8 core modules plus all 5 Section 12 AI capabilities are planned for inclusion before submission, with Section 12 AI features segregated into their corresponding modules as each module is developed (deterministic core functionality built first, followed by AI integration with fallback handling).
@@ -41,16 +41,18 @@ docs/
   tasks/task-00-project-structure-and-docs.md
 ```
 
-The directories are intentionally empty in Task-00. Module code will be introduced only after approval of a scoped implementation task.
+Module 1 now adds the backend API, focused API tests, and a Vite React frontend. Later modules remain unimplemented.
 
 ## Task and Module Status
 
 | Area | Status |
 | --- | --- |
 | Task-00: structure and documentation | Complete (documentation/structure verified) |
-| Modules 1–8 deterministic core | Not started |
+| Module 1: Auth & User Management | Implemented; automated API tests verified |
+| Modules 2–8 deterministic core | Not started |
 | Section 12 AI capabilities | Not started |
-| Dependencies, application code, servers, automated tests | Not started |
+| Dependencies and application code | Added for Module 1 |
+| Local server and live MongoDB verification | Not run |
 
 ## Pre-Coding & Repository Docs
 - `AGENTS.md` — Repository rules, workflow guardrails, and mandatory Codex Execution Report format.
@@ -58,8 +60,21 @@ The directories are intentionally empty in Task-00. Module code will be introduc
 - `docs/database-design.md` — 9 MongoDB collections, schemas, and indexes.
 - `docs/decisions.md` — accepted baseline decisions and deferred choices.
 - `docs/tasks/task-00-project-structure-and-docs.md` — Task-00 scope and acceptance record.
+- `docs/tasks/task-01-authentication-users-rbac.md` — Module 1 implementation record.
 - `.env.example` — Environment variable template (including `SCORE_COOLDOWN_MINUTES=30`).
 
 ## Documentation Workflow
 
 Before each task, inspect all repository Markdown documentation. After each executed task, update this README and that task's Markdown record, then provide an Execution Report with verified commands, remaining risks, and next steps.
+
+## Module 1 setup and use
+
+1. Copy `.env.example` to `.env` and replace all placeholder secrets. `ADMIN_*` values are only needed to seed the first Admin.
+2. Run `npm install`.
+3. Ensure MongoDB is running and start the API with `npm run dev --workspace=backend`.
+4. In another terminal, run `npm run seed:admin --workspace=backend` once. It is idempotent and never creates a second Admin.
+5. Start the frontend with `npm run dev --workspace=frontend`, then open the Vite URL.
+
+The API is mounted at `/api`: `/api/auth` provides registration, login, profile, and password endpoints, while `/api/users` is available only to Admins and Sales Managers. Public registration always creates an inactive Sales Representative and returns no token. The backend, not the UI, enforces active-account, role, single-Admin, self-action, and lifecycle constraints.
+
+Run verification with `npm test --workspace=backend` and `npm run build --workspace=frontend`. The API tests use `mongodb-memory-server`; they are not a substitute for a real MongoDB deployment check.
