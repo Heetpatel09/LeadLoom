@@ -1,0 +1,57 @@
+# LeadLoom — MongoDB Database Design
+
+## Conventions
+
+This is a planned MongoDB/Mongoose schema baseline, not implemented models. All nine collections use `createdAt` and `updatedAt` timestamps unless a future approved schema states otherwise. References are MongoDB ObjectIds and must be validated by the API before use. Referenced records must be checked for existence and authorization, not merely valid identifier format.
+
+## 1. `Users`
+
+- Fields: `name` (required), `email` (required, unique, lowercase/trimmed), `passwordHash` (required, not selected by default), `role` (`Admin` | `Sales Manager` | `Sales Representative` | `Marketing Manager`, default Sales Representative), `isActive`, and nullable `managerId` → `Users`.
+- Lifecycle fields: deactivation reason/metadata may be added only with an approved schema update; records retain timestamps.
+- Indexes: unique `{ email: 1 }`, `{ role: 1, isActive: 1 }`, `{ managerId: 1 }`.
+- Constraints: only one Admin; public registration is inactive Sales Representative; hierarchy and self-action restrictions are enforced in service logic, not by a client-provided field.
+
+## 2. `Companies`
+
+- Fields: `name` (required), `website`, `industry` (required), `location` (required), `employeeCount`, `annualRevenue`, `companySize` (Small | Medium | Large), `status` (Prospect | Customer | Inactive), `intentScore` (`0–100`, default `0`), `intentTier` (Low Intent | Medium Intent | High Intent), nullable `assignedTo` → `Users`, and `isArchived` (default false).
+- Indexes: text `{ name: "text" }`; `{ industry: 1, location: 1, companySize: 1, status: 1 }`; `{ intentScore: -1 }`; `{ annualRevenue: -1 }`; `{ assignedTo: 1, isArchived: 1 }`.
+
+## 3. `Contacts`
+
+- Fields: `firstName` and `lastName` (required), `email` (required), `phone`, `designation`, and `companyId` → `Companies` (required).
+- Indexes: `{ companyId: 1 }`, `{ email: 1 }`, `{ firstName: 1, lastName: 1 }`. A future uniqueness rule for email must account for the business's desired company scope.
+
+## 4. `Leads`
+
+- Fields: `title` (required), `companyId` → `Companies` (required), optional `contactId` → `Contacts`, `assignedTo` → `Users`, `stage` (New | Contacted | Qualified | Proposal | Negotiation | Converted | Lost), `estimatedValue`, `followUpDate`, notes `{ text, createdBy → Users, createdAt }`, and `convertedAt`.
+- Approval fields: `approvalStatus` (Pending | Approved | Rejected), nullable `approvedBy` → `Users`, and nullable `approvedAt`. Sales-Representative-created leads begin Pending; approval/rejection writes the actor and timestamp.
+- Indexes: `{ companyId: 1 }`, `{ assignedTo: 1, stage: 1 }`, `{ stage: 1, createdAt: -1 }`, `{ approvalStatus: 1, createdAt: -1 }`.
+
+## 5. `Activities`
+
+- Fields: nullable `companyId` → `Companies`, `visitorId`, `sessionId` (required), `eventType` (the six documented activity types), `visitedPage` (required), `pointsAwarded` (default `0`), `isDuplicate` (default false), `metadata`, and `occurredAt` (default now).
+- Indexes: `{ companyId: 1, occurredAt: -1 }`; `{ sessionId: 1, eventType: 1, visitedPage: 1, occurredAt: -1 }`; and a future deduplication-supporting compound index including `companyId` when the exact rule is implemented.
+
+## 6. `Campaigns`
+
+- Fields: `name` (required), `description`, targeting fields (`targetIndustry`, `targetLocation`, `targetCompanySizes`, `minimumIntentScore`), `startDate`, `endDate`, `status` (Draft | Active | Completed), `targetEnquiryGoal`, `createdBy` → `Users` (required), and `isArchived`.
+- Indexes: `{ status: 1, isArchived: 1 }`, `{ createdBy: 1 }`.
+
+## 7. `CampaignAccounts`
+
+- Fields: `campaignId` → `Campaigns` (required), `companyId` → `Companies` (required), `enquiriesCount` (default `0`), `convertedLeadsCount` (default `0`), and `addedAt`.
+- Indexes: unique `{ campaignId: 1, companyId: 1 }`; `{ companyId: 1 }`.
+
+## 8. `Tasks`
+
+- Fields: `title` (required), `description`, `assignedTo` → `Users` (required), `createdBy` → `Users` (required), optional `companyId` → `Companies`, optional `leadId` → `Leads`, `dueDate` (required), `status` (Pending | In Progress | Completed | Overdue), and `completedAt`.
+- Indexes: `{ assignedTo: 1, status: 1, dueDate: 1 }`, `{ companyId: 1 }`, `{ leadId: 1 }`.
+
+## 9. `Notifications`
+
+- Fields: `userId` → `Users` (required), `type` (HIGH_INTENT | LEAD_ASSIGNED | TASK_DUE_SOON | LEAD_STATUS_CHANGED | CAMPAIGN_TARGET_REACHED | USER_DEACTIVATED | USER_DELETED), `title` (required), `message` (required), `entityType`, optional `entityId`, and `isRead` (default false).
+- Indexes: `{ userId: 1, isRead: 1, createdAt: -1 }`, `{ type: 1, createdAt: -1 }`.
+
+## Referential integrity and deletion workflow
+
+MongoDB does not enforce cross-collection foreign keys. Service operations must therefore validate every reference, restrict unauthorized writes, and perform reassignment/clearing checks before a hard user deletion. Deactivation preserves the user and creates the required notification. A future transaction strategy may be justified for multi-document lifecycle operations, but it is not selected in Task-00.
