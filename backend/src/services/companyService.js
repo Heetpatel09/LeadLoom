@@ -2,23 +2,36 @@ import mongoose from 'mongoose';
 import Company from '../models/Company.js';
 import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
+import { notifyAdminsCompanyReview } from './notificationService.js';
 
 const isObjectId = (value) => mongoose.isValidObjectId(value);
 const equalsId = (left, right) => left?.toString() === right?.toString();
 
-const assertValidAssignment = async (assignedTo) => {
-  if (assignedTo === undefined || assignedTo === null || assignedTo === '') return null;
-  if (!isObjectId(assignedTo)) throw new AppError('Invalid assignee identifier', 400);
-  const assignee = await User.findById(assignedTo);
-  if (!assignee || !assignee.isActive) throw new AppError('Assignee must be an active user', 400);
-  if (!['Sales Representative', 'Sales Manager', 'Admin'].includes(assignee.role)) {
-    throw new AppError('Company can only be assigned to sales personnel', 400);
+const assertValidManager = async (managerId) => {
+  if (managerId === undefined || managerId === null || managerId === '') return null;
+  if (!isObjectId(managerId)) throw new AppError('Invalid Sales Manager identifier', 400);
+  const manager = await User.findById(managerId);
+  if (!manager || !manager.isActive || manager.role !== 'Sales Manager') {
+    throw new AppError('Managing user must be an active Sales Manager', 400);
   }
-  return assignee._id;
+  return manager._id;
+};
+
+const assertValidRepresentative = async (assignedTo, managerId) => {
+  if (assignedTo === undefined || assignedTo === null || assignedTo === '') return null;
+  if (!isObjectId(assignedTo)) throw new AppError('Invalid Sales Representative identifier', 400);
+  const representative = await User.findById(assignedTo);
+  if (!representative || !representative.isActive || representative.role !== 'Sales Representative') {
+    throw new AppError('Assignee must be an active Sales Representative', 400);
+  }
+  if (!equalsId(representative.managerId, managerId)) {
+    throw new AppError('Sales Representative must report to the managing Sales Manager', 400);
+  }
+  return representative._id;
 };
 
 const cleanCompanyPayload = (payload) => {
-  const allowed = ['name', 'website', 'industry', 'location', 'employeeCount', 'annualRevenue', 'companySize', 'status', 'intentScore', 'assignedTo'];
+  const allowed = ['name', 'website', 'industry', 'location', 'employeeCount', 'annualRevenue', 'companySize', 'status', 'intentScore', 'assignedManager', 'assignedTo'];
   return Object.fromEntries(Object.entries(payload).filter(([key]) => allowed.includes(key)));
 };
 
@@ -28,8 +41,20 @@ export const createCompany = async (actor, payload) => {
   if (!String(clean.name || '').trim()) throw new AppError('Company name is required', 400);
   if (!String(clean.industry || '').trim()) throw new AppError('Industry is required', 400);
   if (!String(clean.location || '').trim()) throw new AppError('Location is required', 400);
-  clean.assignedTo = await assertValidAssignment(clean.assignedTo);
-  return Company.create(clean);
+  if (actor.role === 'Admin') {
+    if (Object.hasOwn(payload, 'assignedTo')) throw new AppError('Admins assign companies to Sales Managers; managers assign representatives', 403);
+    clean.assignedManager = await assertValidManager(clean.assignedManager);
+    clean.assignedTo = null;
+  } else {
+    if (payload.assignedManager !== undefined && !equalsId(payload.assignedManager, actor._id)) {
+      throw new AppError('Sales Managers can manage only their own companies', 403);
+    }
+    clean.assignedManager = actor._id;
+    clean.assignedTo = await assertValidRepresentative(clean.assignedTo, actor._id);
+  }
+  const company = await Company.create(clean);
+  if (actor.role === 'Sales Manager') await notifyAdminsCompanyReview(company);
+  return company;
 };
 
 const roleQuery = (actor, query) => {
@@ -38,6 +63,12 @@ const roleQuery = (actor, query) => {
   }
   if (actor.role === 'Marketing Manager') {
     return { isArchived: false };
+  }
+  if (actor.role === 'Sales Manager') {
+    const match = { assignedManager: actor._id };
+    if (query.isArchived === 'true') match.isArchived = true;
+    else match.isArchived = false;
+    return match;
   }
   if (query.isArchived === 'true') return { isArchived: true };
   if (query.isArchived === 'false') return { isArchived: false };
@@ -60,12 +91,18 @@ export const listCompanies = async (actor, query) => {
   pipeline.push({
     $addFields: {
       _sortValue: { $ifNull: [`$${sortField}`, null] },
-      _sortMissing: {
-        $cond: [{ $in: [`$${sortField}`, [null, undefined]] }, 1, 0]
+      _sortNullOrder: {
+        $switch: {
+          branches: [
+            { case: { $eq: [{ $type: `$${sortField}` }, 'null'] }, then: 1 },
+            { case: { $eq: [{ $type: `$${sortField}` }, 'missing'] }, then: 2 }
+          ],
+          default: 0
+        }
       }
     }
   });
-  pipeline.push({ $sort: { _sortMissing: 1, _sortValue: sortDirection, _id: 1 } });
+  pipeline.push({ $sort: { _sortNullOrder: 1, _sortValue: sortDirection, _id: 1 } });
   pipeline.push({ $facet: {
     items: [{ $skip: (page - 1) * limit }, { $limit: limit }],
     count: [{ $count: 'total' }]
@@ -73,21 +110,27 @@ export const listCompanies = async (actor, query) => {
 
   const [result] = await Company.aggregate(pipeline);
   const items = result.items || [];
-  await Company.populate(items, { path: 'assignedTo', select: 'name email role' });
+  await Company.populate(items, [
+    { path: 'assignedManager', select: 'name role managerId' },
+    { path: 'assignedTo', select: 'name role managerId' }
+  ]);
   const total = result.count[0]?.total || 0;
   return { companies: items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 };
 
 export const getCompany = async (actor, id) => {
   if (!isObjectId(id)) throw new AppError('Invalid company identifier', 400);
-  const company = await Company.findById(id).populate('assignedTo', 'name email role');
+  const company = await Company.findById(id)
+    .populate('assignedManager', 'name role managerId')
+    .populate('assignedTo', 'name role managerId');
   if (!company) throw new AppError('Company not found', 404);
   if (actor.role === 'Marketing Manager' && company.isArchived) throw new AppError('You cannot access archived companies', 403);
   if (actor.role === 'Sales Representative' && (company.isArchived || !equalsId(company.assignedTo?._id, actor._id))) {
     throw new AppError('You can only access assigned non-archived companies', 403);
   }
-  if (actor.role === 'Sales Manager' && company.isArchived) return company;
-  if (actor.role === 'Sales Manager') return company;
+  if (actor.role === 'Sales Manager' && !equalsId(company.assignedManager?._id, actor._id)) {
+    throw new AppError('You can only access companies managed by you', 403);
+  }
   return company;
 };
 
@@ -96,7 +139,10 @@ const assertMutable = (actor, company) => {
   if (actor.role === 'Sales Representative') {
     if (company.isArchived || !equalsId(company.assignedTo?._id, actor._id)) throw new AppError('You can only modify assigned non-archived companies', 403);
   }
-  if (actor.role === 'Sales Manager' && company.isArchived) throw new AppError('Archived companies are read-only unless an administrator approves deletion', 403);
+  if (actor.role === 'Sales Manager') {
+    if (!equalsId(company.assignedManager, actor._id)) throw new AppError('You can only manage companies assigned to you', 403);
+    if (company.isArchived) throw new AppError('Archived companies are read-only unless an administrator approves deletion', 403);
+  }
   if (company.deletionStatus === 'Pending Deletion' && actor.role !== 'Admin') {
     throw new AppError('Only an Admin can modify a company pending deletion', 403);
   }
@@ -111,12 +157,27 @@ export const updateCompany = async (actor, id, payload) => {
   if (clean.name !== undefined && !String(clean.name).trim()) throw new AppError('Company name is required', 400);
   if (clean.industry !== undefined && !String(clean.industry).trim()) throw new AppError('Industry is required', 400);
   if (clean.location !== undefined && !String(clean.location).trim()) throw new AppError('Location is required', 400);
-  if (clean.assignedTo !== undefined) {
-    if (actor.role === 'Sales Representative') throw new AppError('Sales Representatives cannot reassign companies', 403);
-    clean.assignedTo = await assertValidAssignment(clean.assignedTo);
+  if (actor.role === 'Admin' && Object.hasOwn(payload, 'assignedTo')) {
+    throw new AppError('Admins assign companies to Sales Managers; managers assign representatives', 403);
+  }
+  if (actor.role === 'Sales Manager' && Object.hasOwn(payload, 'assignedManager')) {
+    throw new AppError('Only Admins can assign a managing Sales Manager', 403);
+  }
+  if (clean.assignedManager !== undefined) {
+    const previousManager = company.assignedManager;
+    clean.assignedManager = await assertValidManager(clean.assignedManager);
+    if (!equalsId(previousManager, clean.assignedManager)) clean.assignedTo = null;
+  }
+  if (Object.hasOwn(payload, 'assignedTo')) {
+    if (actor.role !== 'Sales Manager') throw new AppError('Only the managing Sales Manager can assign a Sales Representative', 403);
+    clean.assignedTo = await assertValidRepresentative(clean.assignedTo, company.assignedManager);
   }
   Object.assign(company, clean);
-  return company.save();
+  await company.save();
+  return company.populate([
+    { path: 'assignedManager', select: 'name role managerId' },
+    { path: 'assignedTo', select: 'name role managerId' }
+  ]);
 };
 
 export const setArchived = async (actor, id, isArchived) => {
@@ -124,6 +185,7 @@ export const setArchived = async (actor, id, isArchived) => {
   if (!['Admin', 'Sales Manager'].includes(actor.role)) throw new AppError('You are not authorized to archive companies', 403);
   const company = await Company.findById(id);
   if (!company) throw new AppError('Company not found', 404);
+  if (actor.role === 'Sales Manager' && !equalsId(company.assignedManager, actor._id)) throw new AppError('You can only manage companies assigned to you', 403);
   if (company.deletionStatus === 'Pending Deletion' && actor.role !== 'Admin') throw new AppError('Only an Admin can modify a company pending deletion', 403);
   company.isArchived = Boolean(isArchived);
   if (!company.isArchived) {
@@ -140,6 +202,7 @@ export const requestDeletion = async (actor, id) => {
   if (!['Admin', 'Sales Manager'].includes(actor.role)) throw new AppError('You are not authorized to request deletion', 403);
   const company = await Company.findById(id);
   if (!company) throw new AppError('Company not found', 404);
+  if (actor.role === 'Sales Manager' && !equalsId(company.assignedManager, actor._id)) throw new AppError('You can only manage companies assigned to you', 403);
   if (!company.isArchived) throw new AppError('Only archived companies can be requested for deletion', 400);
   if (actor.role === 'Sales Manager' && company.deletionStatus === 'Pending Deletion') throw new AppError('Deletion request is already pending', 409);
   company.deletionRequested = true;
@@ -147,6 +210,30 @@ export const requestDeletion = async (actor, id) => {
   company.deletionRequestedBy = actor._id;
   company.deletionRequestedAt = new Date();
   return company.save();
+};
+
+export const getAssignmentOptions = async (actor) => {
+  if (!['Admin', 'Sales Manager'].includes(actor.role)) throw new AppError('You are not authorized to view assignment options', 403);
+  const isAdmin = actor.role === 'Admin';
+  const userQuery = isAdmin
+    ? { role: 'Sales Manager', isActive: true }
+    : { role: 'Sales Representative', managerId: actor._id, isActive: true };
+  const assignmentField = isAdmin ? 'assignedManager' : 'assignedTo';
+  const [users, counts] = await Promise.all([
+    User.find(userQuery).select('name role managerId').sort({ name: 1 }),
+    Company.aggregate([
+      { $match: { [assignmentField]: { $ne: null } } },
+      { $group: { _id: `$${assignmentField}`, assignedCount: { $sum: 1 } } }
+    ])
+  ]);
+  const countByUserId = new Map(counts.map(({ _id, assignedCount }) => [_id.toString(), assignedCount]));
+  return users.map((user) => ({
+    id: user._id.toString(),
+    name: user.name,
+    role: user.role,
+    managerId: user.managerId?.toString() || null,
+    assignedCount: countByUserId.get(user._id.toString()) || 0
+  }));
 };
 
 export const dependentReferences = async (companyId) => {

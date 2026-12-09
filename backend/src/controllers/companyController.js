@@ -1,7 +1,8 @@
 import asyncHandler from '../utils/asyncHandler.js';
-import { createCompany, listCompanies, getCompany, updateCompany, setArchived, requestDeletion, deleteCompany } from '../services/companyService.js';
+import { createCompany, listCompanies, getCompany, updateCompany, setArchived, requestDeletion, deleteCompany, getAssignmentOptions } from '../services/companyService.js';
 
 export const getCompanies = asyncHandler(async (req, res) => res.json(await listCompanies(req.user, req.query)));
+export const getCompanyAssignmentOptions = asyncHandler(async (req, res) => res.json({ options: await getAssignmentOptions(req.user) }));
 export const addCompany = asyncHandler(async (req, res) => res.status(201).json({ company: await createCompany(req.user, req.body) }));
 export const getCompanyById = asyncHandler(async (req, res) => res.json({ company: await getCompany(req.user, req.params.id) }));
 export const patchCompany = asyncHandler(async (req, res) => res.json({ company: await updateCompany(req.user, req.params.id, req.body) }));

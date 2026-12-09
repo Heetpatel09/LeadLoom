@@ -2,7 +2,7 @@
 
 ## Conventions
 
-This document records the MongoDB/Mongoose schema baseline. The `Users` and `Notifications` models currently exist; the other collections remain planned. Implemented and future collections use `createdAt` and `updatedAt` timestamps unless a future approved schema states otherwise. References are MongoDB ObjectIds and must be validated by the API before use. Referenced records must be checked for existence and authorization, not merely valid identifier format.
+This document records the MongoDB/Mongoose schema baseline. The `Users`, `Companies`, and `Notifications` models currently exist; the other collections remain planned. Implemented and future collections use `createdAt` and `updatedAt` timestamps unless a future approved schema states otherwise. References are MongoDB ObjectIds and must be validated by the API before use. Referenced records must be checked for existence and authorization, not merely valid identifier format.
 
 ## 1. `Users`
 
@@ -13,9 +13,10 @@ This document records the MongoDB/Mongoose schema baseline. The `Users` and `Not
 
 ## 2. `Companies`
 
-- Fields: `name` (required), `website`, `industry` (required), `location` (required), `employeeCount`, `annualRevenue`, `companySize` (Small | Medium | Large), `status` (Prospect | Customer | Inactive), `intentScore` (`0–100`, default `0`), `intentTier` (Low Intent | Medium Intent | High Intent), nullable `assignedTo` → `Users`, and `isArchived` (default false).
+- Fields: `name` (required), `website`, `industry` (required), `location` (required), `employeeCount`, `annualRevenue`, `companySize` (Small | Medium | Large), `status` (Prospect | Customer | Inactive), `intentScore` (`0–100`, default `0`), `intentTier` (Low Intent | Medium Intent | High Intent), nullable `assignedManager` → `Users` (the managing Sales Manager), nullable `assignedTo` → `Users` (the Sales Representative), and `isArchived` (default false).
 - Deletion lifecycle fields: `deletionRequested` (default false), `deletionStatus` (None | Pending Deletion), nullable `deletionRequestedBy` → `Users`, and nullable `deletionRequestedAt`.
-- Indexes: text `{ name: "text" }`; `{ industry: 1, location: 1, companySize: 1, status: 1 }`; `{ intentScore: -1 }`; `{ annualRevenue: -1 }`; `{ assignedTo: 1, isArchived: 1 }`.
+- Assignment constraints: Admins may assign the managing Sales Manager; only that manager may assign a direct-report active Sales Representative. A Sales Manager-created company is assigned to that manager and creates an Admin review notification. Assignment option counts include archived companies.
+- Indexes: text `{ name: "text" }`; `{ industry: 1, location: 1, companySize: 1, status: 1 }`; `{ intentScore: -1 }`; `{ annualRevenue: -1 }`; `{ assignedManager: 1, isArchived: 1 }`; `{ assignedTo: 1, isArchived: 1 }`.
 
 ## 3. `Contacts`
 
@@ -50,7 +51,7 @@ This document records the MongoDB/Mongoose schema baseline. The `Users` and `Not
 
 ## 9. `Notifications`
 
-- Fields: `userId` → `Users` (required), `type` (HIGH_INTENT | LEAD_ASSIGNED | TASK_DUE_SOON | LEAD_STATUS_CHANGED | CAMPAIGN_TARGET_REACHED | USER_DEACTIVATED | USER_DELETED), `title` (required), `message` (required), `entityType`, optional `entityId`, and `isRead` (default false).
+- Fields: `userId` → `Users` (required), `type` (HIGH_INTENT | LEAD_ASSIGNED | TASK_DUE_SOON | LEAD_STATUS_CHANGED | CAMPAIGN_TARGET_REACHED | USER_DEACTIVATED | USER_DELETED | COMPANY_REVIEW_REQUESTED), `title` (required), `message` (required), `entityType`, optional `entityId`, and `isRead` (default false).
 - Indexes: `{ userId: 1, isRead: 1, createdAt: -1 }`, `{ type: 1, createdAt: -1 }`.
 
 ## Referential integrity and deletion workflow

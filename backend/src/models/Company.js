@@ -16,6 +16,7 @@ const companySchema = new mongoose.Schema({
   status: { type: String, enum: COMPANY_STATUSES, default: 'Prospect' },
   intentScore: { type: Number, min: 0, max: 100, default: 0 },
   intentTier: { type: String, enum: INTENT_TIERS, default: 'Low Intent' },
+  assignedManager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   isArchived: { type: Boolean, default: false },
   deletionRequested: { type: Boolean, default: false },
@@ -28,6 +29,7 @@ companySchema.index({ name: 'text' });
 companySchema.index({ industry: 1, location: 1, companySize: 1, status: 1 });
 companySchema.index({ intentScore: -1 });
 companySchema.index({ annualRevenue: -1 });
+companySchema.index({ assignedManager: 1, isArchived: 1 });
 companySchema.index({ assignedTo: 1, isArchived: 1 });
 
 export default mongoose.model('Company', companySchema);

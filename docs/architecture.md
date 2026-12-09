@@ -37,10 +37,12 @@ Modules may reference stable identifiers owned by another module, but may not du
 - Public registration accepts `Sales Manager`, `Marketing Manager`, or `Sales Representative`; each selected role is created inactive and registration returns `201` without a JWT while awaiting approval.
 - Exactly one Admin may exist. An initial active Admin is created through the seed script; after that Admin is deleted, the seed script must be rerun.
 - Admins may provision all roles, subject to the single-Admin rule. Sales Managers may create and delete Sales Representatives only, and newly created representatives are assigned to their creating Sales Manager. Marketing Managers cannot manage Sales Representative accounts. No user may deactivate or delete their own account, except the single Admin as explicitly allowed by the business rule.
-- Sales Representatives may read only companies assigned to them. Server-side queries, not UI filtering, enforce this rule.
-- Company mutation is role-scoped: Marketing Managers are read-only, Sales Representatives may update only assigned non-archived companies, Sales Managers manage active companies and request deletion of archived companies, and Admins retain full access.
+- Sales Representatives may read only non-archived companies assigned to them. Server-side queries, not UI filtering, enforce this rule.
+- Company assignment is two-tier: Admins set the managing `assignedManager` to an active Sales Manager; that Sales Manager may set `assignedTo` only to an active Sales Representative whose `managerId` matches the manager. Changing the managing Sales Manager clears the previous representative assignment.
+- Company mutation is role-scoped: Marketing Managers are read-only for non-archived companies, Sales Representatives may update only assigned non-archived companies, Sales Managers may manage only companies whose `assignedManager` is themselves and may request deletion of their archived companies, and Admins retain full access. A deletion request locks further non-Admin mutation.
 - Archived companies require archive-first lifecycle handling. A deletion request locks further mutation to Admin approval; hard deletion requires Admin action after cross-record cleanup.
-- Any sales role may create a company or lead. A lead created by a Sales Representative remains pending until a permitted manager approves or rejects it.
+- Admins and Sales Managers may create companies; a Sales Manager-created company is automatically assigned to that manager and a persisted `COMPANY_REVIEW_REQUESTED` notification is created for active Admins. Sales Representatives cannot create companies. A lead created by a Sales Representative remains pending until a permitted manager approves or rejects it.
+- The protected company assignment-options endpoint returns active Sales Managers to Admins and active direct-report Sales Representatives to Sales Managers, including server-calculated company assignment counts. Counts include archived assigned companies.
 - Before hard deletion, linked records must be reassigned or cleared. Deactivation keeps the user record and creates an immediate-senior notification (`managerId` when present; otherwise the appropriate Sales Manager or Admin).
 
 ## Deterministic intent scoring
@@ -66,4 +68,4 @@ Each mapped AI feature sits behind a validated backend service. Core CRUD, RBAC,
 
 ## API-first delivery rules
 
-Build and independently verify backend endpoints before attaching React views. Validate ObjectIds, reject unauthorized mutations, handle missing records predictably, and generate dashboard values from MongoDB aggregations rather than hardcoded numbers. Tests and API contracts are future work; this document does not claim they exist.
+Build and independently verify backend endpoints before attaching React views. Validate ObjectIds, reject unauthorized mutations, handle missing records predictably, and generate dashboard values from MongoDB aggregations rather than hardcoded numbers. Module 1 and Module 2 API behavior has focused automated tests; broader module tests and formal API contracts remain future work.
