@@ -10,7 +10,7 @@ You are acting as an implementation partner and technical mentor for **MarketPul
 4. Explain the proposed approach and exact affected files, and ask for explicit approval before major architectural/implementation decisions, scope changes, or introducing new dependencies.
 
 ## Implementation & Engineering Rules
-- **Logical Module Independence:** Keep each of the 8 modules (and its mapped Section 12 AI feature, built alongside each module) logically independent with clean boundaries and minimal cross-module coupling.
+- **Logical Module Independence:** Keep each of the 8 core modules (and its mapped Section 12 AI feature, built after the core modules per project decisions), as well as **Module 9 (Frontend and Web Design)**, logically independent with clean boundaries and minimal cross-module coupling. Keep Module 9 focused on modifying frontend webpage layouts without silently altering backend business logic, RBAC, or database schemas unless explicitly approved.
 - **Scoped Edits Only:** Make focused, incremental changes. Do not touch unrelated files or add unnecessary dependencies/complexity without clear reason and approval.
 - **Deterministic Core + Safe AI Boundaries:** Keep core CRUD, RBAC, scoring math, deduplication, aggregations, and real-time triggers deterministic and independent of external LLM availability; route Section 12 AI capabilities through validated backend services with fallback handling.
 - **API-First & Data Integrity:** Test backend APIs independently before wiring React components. Validate MongoDB ObjectIds, handle missing records and unauthorized modifications cleanly, never hardcode database-backed dashboard metrics, and never expose secrets or credentials.

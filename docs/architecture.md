@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-This is the Task-00 architecture baseline for LeadLoom, using the MarketPulse specification. Module 1 authentication, user management, RBAC, and its React views and Module 2 company/account management have since been implemented; the remaining modules, real-time service, and AI integrations remain planned.
+This is the Task-00 architecture baseline for LeadLoom, using the MarketPulse specification. Module 1 authentication, user management, RBAC, and its React views and Module 2 company/account management have since been implemented; Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) has been added to the plan, while the remaining modules, real-time service, and AI integrations remain planned.
 
 ## System shape
 
@@ -27,8 +27,9 @@ Secrets and database connectivity remain server-side. The client consumes API re
 | 6. Marketing Campaigns | campaigns, audience selection, campaign accounts | queries eligible companies; does not own company records | 12.5 AI Campaign Generator |
 | 7. Analytics Dashboard | server-side KPI/chart aggregations | read-only aggregation over domain collections | 12.1 AI-Powered Account Summary |
 | 8. Tasks & Notifications | tasks, persisted notifications, future socket delivery | subscribes to domain events through explicit services | None specified |
+| 9. Frontend and Web Design | frontend webpage layout structure and visual layout | consumes existing API contracts and backend-enforced permissions | None specified |
 
-Modules may reference stable identifiers owned by another module, but may not duplicate another module's rules or mutate its records indirectly. Cross-module effects (for example, a lead assignment notification) should pass through a narrow service/event boundary.
+Modules may reference stable identifiers owned by another module, but may not duplicate another module's rules or mutate its records indirectly. Cross-module effects (for example, a lead assignment notification) should pass through a narrow service/event boundary. Module 9 modifies frontend webpage layouts over existing/planned views and must not alter backend business rules, RBAC, or database schemas unless explicitly approved.
 
 ## RBAC and data scoping
 

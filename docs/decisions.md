@@ -2,8 +2,8 @@
 
 ## ADR-001: Preserve module boundaries
 
-**Status:** Accepted for the baseline.  
-**Decision:** Each of the eight modules owns its routes, services, data-facing logic, and UI surface; dependencies use explicit contracts/identifiers.  
+**Status:** Accepted for the baseline (updated to include Module 9).  
+**Decision:** Each of the eight core modules owns its routes, services, data-facing logic, and UI surface; dependencies use explicit contracts/identifiers. Module 9 (**Frontend and Web Design**) focuses on modifying frontend webpage layouts without altering backend business logic or database schemas unless explicitly approved.  
 **Why:** It keeps the assessment project explainable and prevents a shared “god service.”  
 **Trade-off:** Cross-module workflows need deliberate interfaces and tests.
 
@@ -40,3 +40,10 @@
 **Status:** Accepted.  
 **Decision:** `docs/architecture.md` and `docs/database-design.md` are canonical. Existing root-level uppercase notes are retained as historical inputs but should not be edited as authoritative design documents.  
 **Why:** The task specifies stable paths and task records live under `docs/tasks/`.
+
+## ADR-007: Add Module 9 (Frontend and Web Design) for layout modifications
+
+**Status:** Accepted.  
+**Decision:** Add **Module 9: Frontend and Web Design** to cover frontend webpage layout modifications across existing views, keeping backend business logic, RBAC, and database schemas unchanged unless a layout change explicitly requires a schema or API adjustment.  
+**Why:** Separates layout/page-structure changes from core domain logic while keeping token-conscious manual doc updates explicit.  
+**Consequence:** Layout updates must preserve backend-enforced RBAC/scoping and keep `#484747`, `#2D898B`, and `#DBEEFA` tokens and `Inter` / `tabular-nums` typography consistent.

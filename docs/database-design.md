@@ -2,7 +2,7 @@
 
 ## Conventions
 
-This document records the MongoDB/Mongoose schema baseline. The `Users`, `Companies`, and `Notifications` models currently exist; the other collections remain planned. Implemented and future collections use `createdAt` and `updatedAt` timestamps unless a future approved schema states otherwise. References are MongoDB ObjectIds and must be validated by the API before use. Referenced records must be checked for existence and authorization, not merely valid identifier format.
+This document records the MongoDB/Mongoose schema baseline. The `Users`, `Companies`, and `Notifications` models currently exist; the other collections remain planned. Implemented and future collections use `createdAt` and `updatedAt` timestamps unless a future approved schema states otherwise. References are MongoDB ObjectIds and must be validated by the API before use. Referenced records must be checked for existence and authorization, not merely valid identifier format. **Module 9 (Frontend and Web Design)** focuses on modifying frontend webpage layouts and introduces no new collections or schema changes unless explicitly approved.
 
 ## 1. `Users`
 
