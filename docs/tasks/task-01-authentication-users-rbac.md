@@ -28,3 +28,7 @@ Verified on 9 December 2026:
 - Deletion blocking is intentionally dynamic: it finds currently registered Mongoose schemas with `ref: 'User'`. Later modules must declare user references through their schemas for this guard to see them.
 - Notifications are persisted as a Module-1 lifecycle boundary only. Module 8 should expand its enum and delivery behavior without replacing persisted records.
 - `npm install` reported 25 dependency audit findings and package deprecation warnings. No automated remediation was applied because upgrades may be breaking and need review.
+
+## Configuration maintenance
+
+Verified on 9 December 2026: the backend's default port and the frontend fallback API URL were changed from `5000` to `5001` to avoid a candidate-reported local port conflict. Environment values still take precedence, so `PORT` and `VITE_API_URL` may be set explicitly when a different deployment address is required.
