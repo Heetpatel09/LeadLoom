@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-This is the Task-00 architecture baseline for LeadLoom, using the MarketPulse specification. Module 1 authentication, user management, RBAC, and its React views have since been implemented; the remaining modules, real-time service, and AI integrations remain planned.
+This is the Task-00 architecture baseline for LeadLoom, using the MarketPulse specification. Module 1 authentication, user management, RBAC, and its React views and Module 2 company/account management have since been implemented; the remaining modules, real-time service, and AI integrations remain planned.
 
 ## System shape
 
@@ -38,6 +38,8 @@ Modules may reference stable identifiers owned by another module, but may not du
 - Exactly one Admin may exist. An initial active Admin is created through the seed script; after that Admin is deleted, the seed script must be rerun.
 - Admins may provision all roles, subject to the single-Admin rule. Sales Managers may create and delete Sales Representatives only, and newly created representatives are assigned to their creating Sales Manager. Marketing Managers cannot manage Sales Representative accounts. No user may deactivate or delete their own account, except the single Admin as explicitly allowed by the business rule.
 - Sales Representatives may read only companies assigned to them. Server-side queries, not UI filtering, enforce this rule.
+- Company mutation is role-scoped: Marketing Managers are read-only, Sales Representatives may update only assigned non-archived companies, Sales Managers manage active companies and request deletion of archived companies, and Admins retain full access.
+- Archived companies require archive-first lifecycle handling. A deletion request locks further mutation to Admin approval; hard deletion requires Admin action after cross-record cleanup.
 - Any sales role may create a company or lead. A lead created by a Sales Representative remains pending until a permitted manager approves or rejects it.
 - Before hard deletion, linked records must be reassigned or cleared. Deactivation keeps the user record and creates an immediate-senior notification (`managerId` when present; otherwise the appropriate Sales Manager or Admin).
 

@@ -2,7 +2,7 @@
 
 LeadLoom is a planned B2B sales and marketing intelligence platform for a jewellery ERP provider. It follows the MarketPulse specification and is intended to use MongoDB, Express.js, React.js, Node.js, and Socket.IO.
 
-**Current status:** Module 1 authentication, user management, and RBAC are implemented. Registration offers Sales Manager, Marketing Manager, and Sales Representative roles; pending accounts remain inactive until approved. Backend API tests run against an isolated in-memory MongoDB; a real MongoDB instance has not been connected during this task.
+**Current status:** Module 1 authentication, user management, and RBAC are implemented. Module 2 company and account management is implemented across the Express/Mongoose API and React workspace. Backend API tests run against an isolated in-memory MongoDB; a real MongoDB instance and browser end-to-end flows have not been verified in this environment.
 
 ## Scope & Build Approach
 - **Full Feature Target:** All 8 core modules plus all 5 Section 12 AI capabilities are planned for inclusion before submission, with Section 12 AI features segregated into their corresponding modules as each module is developed (deterministic core functionality built first, followed by AI integration with fallback handling).
@@ -49,7 +49,8 @@ Module 1 now adds the backend API, focused API tests, and a Vite React frontend.
 | --- | --- |
 | Task-00: structure and documentation | Complete (documentation/structure verified) |
 | Module 1: Auth & User Management | Implemented; role selection and senior-scoped provisioning verified by automated API tests |
-| Modules 2–8 deterministic core | Not started |
+| Module 2: Company & Account Management | Implemented; role-scoped API CRUD/filter/archive/deletion lifecycle and React list/detail views added |
+| Modules 3–8 deterministic core | Not started |
 | Section 12 AI capabilities | Not started |
 | Dependencies and application code | Added for Module 1 |
 | Local server and live MongoDB verification | Not run |

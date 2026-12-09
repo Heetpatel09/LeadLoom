@@ -5,4 +5,6 @@ import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import UserManagementPage from './pages/UserManagementPage.jsx';
-export default function App() { return <Routes><Route path="/login" element={<LoginPage />} /><Route path="/register" element={<RegisterPage />} /><Route element={<ProtectedRoute />}><Route element={<Layout />}><Route path="/profile" element={<ProfilePage />} /><Route element={<ProtectedRoute roles={['Admin', 'Sales Manager']} />}><Route path="/users" element={<UserManagementPage />} /></Route></Route></Route><Route path="*" element={<Navigate to="/profile" replace />} /></Routes>; }
+import CompaniesPage from './pages/CompaniesPage.jsx';
+import CompanyDetailsPage from './pages/CompanyDetailsPage.jsx';
+export default function App() { return <Routes><Route path="/login" element={<LoginPage />} /><Route path="/register" element={<RegisterPage />} /><Route element={<ProtectedRoute />}><Route element={<Layout />}><Route path="/profile" element={<ProfilePage />} /><Route path="/companies" element={<CompaniesPage />} /><Route path="/companies/:id" element={<CompanyDetailsPage />} /><Route element={<ProtectedRoute roles={['Admin', 'Sales Manager']} />}><Route path="/users" element={<UserManagementPage />} /></Route></Route></Route><Route path="*" element={<Navigate to="/profile" replace />} /></Routes>; }

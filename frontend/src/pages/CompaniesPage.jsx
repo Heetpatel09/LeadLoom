@@ -1,0 +1,70 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { api } from '../services/api.js';
+
+const emptyCompany = { name: '', website: '', industry: '', location: '', employeeCount: '', annualRevenue: '', companySize: '', status: 'Prospect', intentScore: 0, assignedTo: '' };
+
+export default function CompaniesPage() {
+  const { session, user } = useAuth();
+  const [companies, setCompanies] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
+  const [filters, setFilters] = useState({ search: '', industry: '', location: '', companySize: '', status: '', isArchived: 'false', sort: 'createdAt', order: 'desc' });
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState(emptyCompany);
+  const [error, setError] = useState('');
+
+  useEffect(() => { const timer = setTimeout(() => setDebouncedSearch(filters.search), 300); return () => clearTimeout(timer); }, [filters.search]);
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (debouncedSearch) params.set('search', debouncedSearch);
+    ['industry', 'location', 'companySize', 'status', 'isArchived', 'sort', 'order'].forEach((key) => {
+      if (filters[key]) params.set(key, filters[key]);
+    });
+    params.set('page', String(pagination.page));
+    params.set('limit', String(pagination.limit));
+    api(`/companies?${params}`, { token: session.token }).then((data) => {
+      setCompanies(data.companies);
+      setPagination(data.pagination);
+    }).catch((err) => setError(err.message));
+  }, [session.token, debouncedSearch, filters, pagination.page, pagination.limit]);
+
+  const canCreate = ['Admin', 'Sales Manager'].includes(user.role);
+  const canFilterArchived = ['Admin', 'Sales Manager'].includes(user.role);
+
+  const submit = async (event) => {
+    event.preventEvent?.();
+    event.preventDefault();
+    setError('');
+    try {
+      const payload = { ...form, employeeCount: form.employeeCount === '' ? undefined : Number(form.employeeCount), annualRevenue: form.annualRevenue === '' ? undefined : Number(form.annualRevenue), intentScore: Number(form.intentScore), assignedTo: form.assignedTo || null };
+      await api('/companies', { token: session.token, method: 'POST', body: JSON.stringify(payload) });
+      setShowForm(false);
+      setForm(emptyCompany);
+      setPagination((old) => ({ ...old, page: 1 }));
+      setDebouncedSearch((old) => old);
+    } catch (err) { setError(err.message); }
+  };
+
+  return <div className="space-y-4">
+    <div className="flex items-center justify-between"><div><h1 className="text-2xl font-bold text-charcoal">Companies</h1><p className="text-sm text-gray-500">{pagination.total} accounts</p></div>{canCreate && <button onClick={() => setShowForm(true)} className="bg-dark-cyan px-4 py-2 font-semibold text-white">+ Add Company</button>}</div>
+    {error && <div className="border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-700">{error}</div>}
+    <div className="sticky top-0 z-10 grid gap-2 border-b border-gray-200 bg-white py-3 md:grid-cols-[minmax(180px,2fr)_1fr_1fr_1fr_1fr]">
+      <input value={filters.search} onChange={(event) => setFilters({ ...filters, search: event.target.value })} placeholder="Search company name" className="border px-3 py-2" />
+      <input value={filters.industry} onChange={(event) => setFilters({ ...filters, industry: event.target.value })} placeholder="Industry" className="border px-3 py-2" />
+      <input value={filters.location} onChange={(event) => setFilters({ ...filters, location: event.target.value })} placeholder="Location" className="border px-3 py-2" />
+      <select value={filters.companySize} onChange={(event) => setFilters({ ...filters, companySize: event.target.value })} className="border px-3 py-2"><option value="">All sizes</option><option>Small</option><option>Medium</option><option>Large</option></select>
+      {canFilterArchived ? <select value={filters.isArchived} onChange={(event) => setFilters({ ...filters, isArchived: event.target.value })} className="border px-3 py-2"><option value="false">Active</option><option value="true">Archived</option></select> : <select value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })} className="border px-3 py-2"><option value="">All statuses</option><option>Prospect</option><option>Customer</option><option>Inactive</option></select>}
+      {canFilterArchived && <select value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })} className="border px-3 py-2"><option value="">All statuses</option><option>Prospect</option><option>Customer</option><option>Inactive</option></select>}
+      <select value={`${filters.sort}:${filters.order}`} onChange={(event) => { const [sort, order] = event.target.value.split(':'); setFilters({ ...filters, sort, order }); }} className="border px-3 py-2"><option value="createdAt:desc">Newest</option><option value="intentScore:desc">Intent high-low</option><option value="intentScore:asc">Intent low-high</option><option value="annualRevenue:desc">Revenue high-low</option><option value="annualRevenue:asc">Revenue low-high</option><option value="name:asc">Name A-Z</option></select>
+    </div>
+    <div className="max-h-[calc(100vh-260px)] overflow-auto border border-gray-200">
+      <table className="w-full text-left text-sm"><thead className="sticky top-0 bg-alice-blue text-charcoal"><tr><th className="p-3">Company</th><th>Industry</th><th>Location</th><th>Status</th><th className="tabular-nums">Intent</th><th className="tabular-nums">Revenue</th></tr></thead><tbody>{companies.map((company) => <tr key={company._id} className="border-t hover:bg-alice-blue/40"><td className="p-3 font-semibold"><Link to={`/companies/${company._id}`} className="text-dark-cyan">{company.name}</Link></td><td>{company.industry}</td><td>{company.location}</td><td>{company.status}</td><td className="tabular-nums">{company.intentScore ?? '-'}</td><td className="tabular-nums">{company.annualRevenue ?? '-'}</td></tr>)}</tbody></table>
+      {!companies.length && <div className="p-8 text-center text-gray-500">No companies found.</div>}
+    </div>
+    <div className="flex items-center justify-between text-sm"><span className="tabular-nums">Page {pagination.page} of {pagination.totalPages || 1}</span><div className="flex gap-2"><button disabled={pagination.page <= 1} onClick={() => setPagination((old) => ({ ...old, page: old.page - 1 }))} className="border px-3 py-1 disabled:opacity-40">Previous</button><button disabled={pagination.page >= pagination.totalPages} onClick={() => setPagination((old) => ({ ...old, page: old.page + 1 }))} className="border px-3 py-1 disabled:opacity-40">Next</button></div></div>
+    {showForm && <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/30 p-4"><form onSubmit={submit} className="max-h-[90vh] w-full max-w-xl overflow-auto bg-white p-6 shadow-xl"><h2 className="mb-4 text-xl font-bold">Add Company</h2><div className="grid gap-3 md:grid-cols-2">{[['name','Name'],['website','Website'],['industry','Industry'],['location','Location'],['employeeCount','Employees'],['annualRevenue','Annual Revenue'],['assignedTo','Assigned User ID']].map(([key,label]) => <label key={key} className="text-sm">{label}<input required={['name','industry','location'].includes(key)} type={['employeeCount','annualRevenue'].includes(key) ? 'number' : 'text'} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} className="mt-1 w-full border px-3 py-2" /></label>)}<label className="text-sm">Size<select value={form.companySize} onChange={(event) => setForm({ ...form, companySize: event.target.value })} className="mt-1 w-full border px-3 py-2"><option value="">Not set</option><option>Small</option><option>Medium</option><option>Large</option></select></label><label className="text-sm">Status<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="mt-1 w-full border px-3 py-2"><option>Prospect</option><option>Customer</option><option>Inactive</option></select></label></div><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setShowForm(false)} className="border px-4 py-2">Cancel</button><button type="submit" className="bg-dark-cyan px-4 py-2 font-semibold text-white">Create</button></div></form></div>}
+  </div>;
+}

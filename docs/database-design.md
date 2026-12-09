@@ -14,6 +14,7 @@ This document records the MongoDB/Mongoose schema baseline. The `Users` and `Not
 ## 2. `Companies`
 
 - Fields: `name` (required), `website`, `industry` (required), `location` (required), `employeeCount`, `annualRevenue`, `companySize` (Small | Medium | Large), `status` (Prospect | Customer | Inactive), `intentScore` (`0–100`, default `0`), `intentTier` (Low Intent | Medium Intent | High Intent), nullable `assignedTo` → `Users`, and `isArchived` (default false).
+- Deletion lifecycle fields: `deletionRequested` (default false), `deletionStatus` (None | Pending Deletion), nullable `deletionRequestedBy` → `Users`, and nullable `deletionRequestedAt`.
 - Indexes: text `{ name: "text" }`; `{ industry: 1, location: 1, companySize: 1, status: 1 }`; `{ intentScore: -1 }`; `{ annualRevenue: -1 }`; `{ assignedTo: 1, isArchived: 1 }`.
 
 ## 3. `Contacts`
