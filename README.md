@@ -71,10 +71,10 @@ Before each task, inspect all repository Markdown documentation. After each exec
 
 1. Copy `.env.example` to `.env` and replace all placeholder secrets. `ADMIN_*` values are only needed to seed the first Admin.
 2. Run `npm install`.
-3. Ensure MongoDB is running and start the API with `npm run dev --workspace=backend`.
+3. Ensure MongoDB is running and start the API with `npm run dev --workspace=backend`. The backend defaults to port `5001`; set `PORT` only when you need a different port.
 4. In another terminal, run `npm run seed:admin --workspace=backend` once. It is idempotent and never creates a second Admin.
 5. Start the frontend with `npm run dev --workspace=frontend`, then open the Vite URL.
 
-The API is mounted at `/api`: `/api/auth` provides registration, login, profile, and password endpoints, while `/api/users` is available only to Admins and Sales Managers. Public registration always creates an inactive Sales Representative and returns no token. The backend, not the UI, enforces active-account, role, single-Admin, self-action, and lifecycle constraints.
+The API is mounted at `http://localhost:5001/api` by default: `/api/auth` provides registration, login, profile, and password endpoints, while `/api/users` is available only to Admins and Sales Managers. The frontend fallback targets that same address; use `VITE_API_URL` to override it. Public registration always creates an inactive Sales Representative and returns no token. The backend, not the UI, enforces active-account, role, single-Admin, self-action, and lifecycle constraints.
 
 Run verification with `npm test --workspace=backend` and `npm run build --workspace=frontend`. The API tests use `mongodb-memory-server`; they are not a substitute for a real MongoDB deployment check.
