@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-This is the Task-00 architecture baseline for LeadLoom, using the MarketPulse specification. It records the planned MERN + Socket.IO design; no backend, frontend, database, real-time service, or AI integration exists yet.
+This is the Task-00 architecture baseline for LeadLoom, using the MarketPulse specification. Module 1 authentication, user management, RBAC, and its React views have since been implemented; the remaining modules, real-time service, and AI integrations remain planned.
 
 ## System shape
 
@@ -34,9 +34,9 @@ Modules may reference stable identifiers owned by another module, but may not du
 
 - Roles are `Admin`, `Sales Manager`, `Sales Representative`, and `Marketing Manager`. The two manager roles are peers.
 - `Marketing Manager` does not manage Sales Representative accounts and cannot approve their leads.
-- Public registration always creates an inactive `Sales Representative`; it returns `201` without a JWT and waits for approval.
-- Exactly one Admin may exist. An initial active Admin is created through a future seed script; after that Admin is deleted, the seed script must be rerun.
-- Sales Managers may create and delete Sales Representatives only. No user may deactivate or delete their own account, except the single Admin as explicitly allowed by the business rule.
+- Public registration accepts `Sales Manager`, `Marketing Manager`, or `Sales Representative`; each selected role is created inactive and registration returns `201` without a JWT while awaiting approval.
+- Exactly one Admin may exist. An initial active Admin is created through the seed script; after that Admin is deleted, the seed script must be rerun.
+- Admins may provision all roles, subject to the single-Admin rule. Sales Managers may create and delete Sales Representatives only, and newly created representatives are assigned to their creating Sales Manager. Marketing Managers cannot manage Sales Representative accounts. No user may deactivate or delete their own account, except the single Admin as explicitly allowed by the business rule.
 - Sales Representatives may read only companies assigned to them. Server-side queries, not UI filtering, enforce this rule.
 - Any sales role may create a company or lead. A lead created by a Sales Representative remains pending until a permitted manager approves or rejects it.
 - Before hard deletion, linked records must be reassigned or cleared. Deactivation keeps the user record and creates an immediate-senior notification (`managerId` when present; otherwise the appropriate Sales Manager or Admin).

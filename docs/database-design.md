@@ -2,14 +2,14 @@
 
 ## Conventions
 
-This is a planned MongoDB/Mongoose schema baseline, not implemented models. All nine collections use `createdAt` and `updatedAt` timestamps unless a future approved schema states otherwise. References are MongoDB ObjectIds and must be validated by the API before use. Referenced records must be checked for existence and authorization, not merely valid identifier format.
+This document records the MongoDB/Mongoose schema baseline. The `Users` and `Notifications` models currently exist; the other collections remain planned. Implemented and future collections use `createdAt` and `updatedAt` timestamps unless a future approved schema states otherwise. References are MongoDB ObjectIds and must be validated by the API before use. Referenced records must be checked for existence and authorization, not merely valid identifier format.
 
 ## 1. `Users`
 
 - Fields: `name` (required), `email` (required, unique, lowercase/trimmed), `passwordHash` (required, not selected by default), `role` (`Admin` | `Sales Manager` | `Sales Representative` | `Marketing Manager`, default Sales Representative), `isActive`, and nullable `managerId` → `Users`.
 - Lifecycle fields: deactivation reason/metadata may be added only with an approved schema update; records retain timestamps.
 - Indexes: unique `{ email: 1 }`, `{ role: 1, isActive: 1 }`, `{ managerId: 1 }`.
-- Constraints: only one Admin; public registration is inactive Sales Representative; hierarchy and self-action restrictions are enforced in service logic, not by a client-provided field.
+- Constraints: only one Admin; public registration accepts Sales Manager, Marketing Manager, or Sales Representative and creates the selected role inactive; Admins may provision all roles subject to the single-Admin rule; Sales Managers may provision only Sales Representatives, whose `managerId` is their creating Sales Manager. Hierarchy and self-action restrictions are enforced in service logic, not by a client-provided field.
 
 ## 2. `Companies`
 

@@ -7,6 +7,7 @@ import { notifyUserLifecycle } from './notificationService.js';
 const cleanEmail = (email) => email.trim().toLowerCase();
 const hashPassword = (password) => bcrypt.hash(password, 12);
 const isSelf = (actor, target) => actor._id.equals(target._id);
+const REGISTRATION_ROLES = ['Sales Manager', 'Marketing Manager', 'Sales Representative'];
 const assertPassword = (password) => {
   if (typeof password !== 'string' || password.length < 8) throw new AppError('Password must be at least 8 characters', 400);
 };
@@ -16,11 +17,12 @@ export const publicUser = (user) => ({
   managerId: user.managerId, isActive: user.isActive, createdAt: user.createdAt, updatedAt: user.updatedAt
 });
 
-export const register = async ({ name, email, password }) => {
+export const register = async ({ name, email, password, role }) => {
+  if (!REGISTRATION_ROLES.includes(role)) throw new AppError('Select a valid registration role', 400);
   assertPassword(password);
   const normalizedEmail = cleanEmail(email);
   if (await User.exists({ email: normalizedEmail })) throw new AppError('Email is already registered', 409);
-  return User.create({ name: name.trim(), email: normalizedEmail, passwordHash: await hashPassword(password), role: 'Sales Representative', isActive: false });
+  return User.create({ name: name.trim(), email: normalizedEmail, passwordHash: await hashPassword(password), role, isActive: false });
 };
 
 export const login = async ({ email, password }) => {
@@ -50,7 +52,11 @@ export const provisionUser = async (actor, payload) => {
   assertPassword(payload.password);
   const email = cleanEmail(payload.email);
   if (await User.exists({ email })) throw new AppError('Email is already registered', 409);
-  const managerId = payload.managerId === undefined && actor.role === 'Sales Manager' ? actor._id : await validateManager(payload.managerId, role);
+  const requestedManagerId = await validateManager(payload.managerId, role);
+  if (actor.role === 'Sales Manager' && payload.managerId !== undefined && !requestedManagerId?.equals(actor._id)) {
+    throw new AppError('Sales Managers must assign Sales Representatives to themselves', 403);
+  }
+  const managerId = actor.role === 'Sales Manager' ? actor._id : requestedManagerId;
   return User.create({ name: payload.name.trim(), email, passwordHash: await hashPassword(payload.password), role, managerId, isActive: payload.isActive ?? true });
 };
 

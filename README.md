@@ -2,7 +2,7 @@
 
 LeadLoom is a planned B2B sales and marketing intelligence platform for a jewellery ERP provider. It follows the MarketPulse specification and is intended to use MongoDB, Express.js, React.js, Node.js, and Socket.IO.
 
-**Current status:** Module 1 authentication, user management, and RBAC are implemented. Backend API tests run against an isolated in-memory MongoDB; a real MongoDB instance has not been connected during this task.
+**Current status:** Module 1 authentication, user management, and RBAC are implemented. Registration offers Sales Manager, Marketing Manager, and Sales Representative roles; pending accounts remain inactive until approved. Backend API tests run against an isolated in-memory MongoDB; a real MongoDB instance has not been connected during this task.
 
 ## Scope & Build Approach
 - **Full Feature Target:** All 8 core modules plus all 5 Section 12 AI capabilities are planned for inclusion before submission, with Section 12 AI features segregated into their corresponding modules as each module is developed (deterministic core functionality built first, followed by AI integration with fallback handling).
@@ -48,7 +48,7 @@ Module 1 now adds the backend API, focused API tests, and a Vite React frontend.
 | Area | Status |
 | --- | --- |
 | Task-00: structure and documentation | Complete (documentation/structure verified) |
-| Module 1: Auth & User Management | Implemented; automated API tests verified |
+| Module 1: Auth & User Management | Implemented; role selection and senior-scoped provisioning verified by automated API tests |
 | Modules 2–8 deterministic core | Not started |
 | Section 12 AI capabilities | Not started |
 | Dependencies and application code | Added for Module 1 |
@@ -75,6 +75,6 @@ Before each task, inspect all repository Markdown documentation. After each exec
 4. In another terminal, run `npm run seed:admin --workspace=backend` once. It is idempotent and never creates a second Admin.
 5. Start the frontend with `npm run dev --workspace=frontend`, then open the Vite URL.
 
-The API is mounted at `http://localhost:5001/api` by default: `/api/auth` provides registration, login, profile, and password endpoints, while `/api/users` is available only to Admins and Sales Managers. The frontend fallback targets that same address; use `VITE_API_URL` to override it. Public registration always creates an inactive Sales Representative and returns no token. The backend, not the UI, enforces active-account, role, single-Admin, self-action, and lifecycle constraints.
+The API is mounted at `http://localhost:5001/api` by default: `/api/auth` provides registration, login, profile, and password endpoints, while `/api/users` is available only to Admins and Sales Managers. The frontend fallback targets that same address; use `VITE_API_URL` to override it. Public registration accepts Sales Manager, Marketing Manager, or Sales Representative, creates the chosen role as inactive, and returns no token until approval. Admins can provision all roles (subject to the single-Admin rule); Sales Managers can provision Sales Representatives only, with themselves assigned as `managerId`. The backend, not the UI, enforces active-account, role, single-Admin, self-action, and lifecycle constraints.
 
 Run verification with `npm test --workspace=backend` and `npm run build --workspace=frontend`. The API tests use `mongodb-memory-server`; they are not a substitute for a real MongoDB deployment check.
