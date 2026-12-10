@@ -32,7 +32,7 @@ const assertValidRepresentative = async (assignedTo, managerId) => {
 };
 
 const cleanCompanyPayload = (payload) => {
-  const allowed = ['name', 'website', 'industry', 'location', 'employeeCount', 'annualRevenue', 'companySize', 'status', 'intentScore', 'assignedManager', 'assignedTo'];
+  const allowed = ['name', 'website', 'industry', 'location', 'employeeCount', 'annualRevenue', 'companySize', 'status', 'assignedManager', 'assignedTo'];
   return Object.fromEntries(Object.entries(payload).filter(([key]) => allowed.includes(key)));
 };
 
@@ -156,7 +156,7 @@ export const listCompanies = async (actor, query) => {
   });
   pipeline.push({ $sort: { _sortNullOrder: 1, _sortValue: sortDirection, _id: 1 } });
   pipeline.push({ $facet: {
-    items: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+    items: [{ $skip: (page - 1) * limit }, { $limit: limit }, { $project: { intentScoredSessions: 0 } }],
     count: [{ $count: 'total' }]
   } });
 

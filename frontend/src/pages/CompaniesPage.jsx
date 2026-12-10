@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 
-const emptyCompany = { name: '', website: '', industry: '', location: '', employeeCount: '', annualRevenue: '', companySize: '', status: 'Prospect', intentScore: 0, assignedManager: '', assignedTo: '', initialContact: { firstName: '', lastName: '', email: '', phone: '', designation: '' } };
+const emptyCompany = { name: '', website: '', industry: '', location: '', employeeCount: '', annualRevenue: '', companySize: '', status: 'Prospect', assignedManager: '', assignedTo: '', initialContact: { firstName: '', lastName: '', email: '', phone: '', designation: '' } };
 
 export default function CompaniesPage() {
   const { session, user } = useAuth();
@@ -58,7 +58,6 @@ export default function CompaniesPage() {
         ...companyFields,
         employeeCount: form.employeeCount === '' ? undefined : Number(form.employeeCount),
         annualRevenue: form.annualRevenue === '' ? undefined : Number(form.annualRevenue),
-        intentScore: Number(form.intentScore),
         initialContact: form.initialContact,
         ...(isAdmin ? { assignedManager: assignedManager || null } : { assignedTo: assignedTo || null })
       };
@@ -85,7 +84,7 @@ export default function CompaniesPage() {
       <select value={`${filters.sort}:${filters.order}`} onChange={(event) => { const [sort, order] = event.target.value.split(':'); setFilters({ ...filters, sort, order }); }} className="border px-3 py-2"><option value="createdAt:desc">Newest</option><option value="intentScore:desc">Intent high-low</option><option value="intentScore:asc">Intent low-high</option><option value="annualRevenue:desc">Revenue high-low</option><option value="annualRevenue:asc">Revenue low-high</option><option value="name:asc">Name A-Z</option></select>
     </div>
     <div className="max-h-[calc(100vh-260px)] overflow-auto border border-gray-200">
-      <table className="w-full text-left text-sm"><thead className="sticky top-0 bg-alice-blue text-charcoal"><tr><th className="p-3">Company</th><th>Industry</th><th>Location</th><th>Status</th><th className="tabular-nums">Intent</th><th className="tabular-nums">Revenue</th></tr></thead><tbody>{companies.map((company) => <tr key={company._id} className="border-t hover:bg-alice-blue/40"><td className="p-3 font-semibold"><Link to={`/companies/${company._id}`} className="text-dark-cyan">{company.name}</Link></td><td>{company.industry}</td><td>{company.location}</td><td>{company.status}</td><td className="tabular-nums">{company.intentScore ?? '-'}</td><td className="tabular-nums">{company.annualRevenue ?? '-'}</td></tr>)}</tbody></table>
+      <table className="w-full text-left text-sm"><thead className="sticky top-0 bg-alice-blue text-charcoal"><tr><th className="p-3">Company</th><th>Industry</th><th>Location</th><th>Status</th><th className="tabular-nums">Intent</th><th className="tabular-nums">Revenue</th></tr></thead><tbody>{companies.map((company) => <tr key={company._id} className="border-t hover:bg-alice-blue/40"><td className="p-3 font-semibold"><Link to={`/companies/${company._id}`} className="text-dark-cyan">{company.name}</Link></td><td>{company.industry}</td><td>{company.location}</td><td>{company.status}</td><td className="p-3"><div className="flex items-center gap-2"><span className="tabular-nums font-semibold">{company.intentScore ?? '-'}</span><span className="rounded-full bg-alice-blue px-2 py-1 text-xs text-dark-cyan">{company.intentTier || 'Low Intent'}</span></div></td><td className="tabular-nums">{company.annualRevenue ?? '-'}</td></tr>)}</tbody></table>
       {!companies.length && <div className="p-8 text-center text-gray-500">No companies found.</div>}
     </div>
     <div className="flex items-center justify-between text-sm"><span className="tabular-nums">Page {pagination.page} of {pagination.totalPages || 1}</span><div className="flex gap-2"><button disabled={pagination.page <= 1} onClick={() => setPagination((old) => ({ ...old, page: old.page - 1 }))} className="border px-3 py-1 disabled:opacity-40">Previous</button><button disabled={pagination.page >= pagination.totalPages} onClick={() => setPagination((old) => ({ ...old, page: old.page + 1 }))} className="border px-3 py-1 disabled:opacity-40">Next</button></div></div>

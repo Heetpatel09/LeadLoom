@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../services/api.js';
 
 const visitorStorageKey = 'leadloom.demo.visitorId';
 const sessionStorageKey = 'leadloom.demo.sessionId';
+const closedSessionStorageKey = 'leadloom.demo.sessionClosed';
+const companyStorageKey = 'leadloom.demo.companyId';
 const pages = ['Home', 'Product', 'Pricing', 'About', 'Contact'];
 const initialForm = {
   company: { name: '', website: '', industry: 'Jewellery', location: '' },
@@ -19,24 +21,59 @@ const storedId = (storage, key) => {
   storage.setItem(key, id);
   return id;
 };
+const storedSessionId = () => {
+  if (window.sessionStorage.getItem(closedSessionStorageKey) === 'true') {
+    window.sessionStorage.removeItem(closedSessionStorageKey);
+    const id = createId();
+    window.sessionStorage.setItem(sessionStorageKey, id);
+    return id;
+  }
+  return storedId(window.sessionStorage, sessionStorageKey);
+};
 
 export default function DemoErpPage() {
   const [page, setPage] = useState('Home');
   const [visitorId, setVisitorId] = useState(() => storedId(window.localStorage, visitorStorageKey));
-  const [sessionId, setSessionId] = useState(() => storedId(window.sessionStorage, sessionStorageKey));
+  const [sessionId, setSessionId] = useState(storedSessionId);
+  const [companyId, setCompanyId] = useState(() => window.localStorage.getItem(companyStorageKey) || '');
   const [form, setForm] = useState(initialForm);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const finalizedSessions = useRef(new Set());
+  const pendingActivityRequests = useRef(new Set());
+
+  const finalizeSession = async (targetSessionId, keepalive = false) => {
+    if (finalizedSessions.current.has(targetSessionId)) return true;
+    finalizedSessions.current.add(targetSessionId);
+    try {
+      await Promise.allSettled([...pendingActivityRequests.current]);
+      await api('/activities/session-close', {
+        method: 'POST',
+        keepalive,
+        body: JSON.stringify({ visitorId, sessionId: targetSessionId, ...(companyId ? { companyId } : {}) })
+      });
+      return true;
+    } catch (closeError) {
+      finalizedSessions.current.delete(targetSessionId);
+      if (!keepalive) setError(`Session score could not be finalized: ${closeError.message}`);
+      return false;
+    }
+  };
 
   const track = async (eventType, visitedPage, metadata) => {
+    const trackingRequest = api('/activities', {
+      method: 'POST',
+      keepalive: true,
+      body: JSON.stringify({ visitorId, sessionId, eventType, visitedPage, companyId: companyId || undefined, metadata })
+    });
+    pendingActivityRequests.current.add(trackingRequest);
     try {
-      await api('/activities', {
-        method: 'POST',
-        body: JSON.stringify({ visitorId, sessionId, eventType, visitedPage, metadata })
-      });
+      await trackingRequest;
     } catch (trackingError) {
       setError(`Activity could not be recorded: ${trackingError.message}`);
+    } finally {
+      pendingActivityRequests.current.delete(trackingRequest);
     }
   };
 
@@ -51,11 +88,34 @@ export default function DemoErpPage() {
     track(eventType, `/demo-erp/${page.toLowerCase()}`);
   }, [page, sessionId, visitorId]);
 
-  const resetSession = () => {
+  useEffect(() => {
+    const onPageHide = () => {
+      window.sessionStorage.setItem(closedSessionStorageKey, 'true');
+      void finalizeSession(sessionId, true);
+    };
+    const onPageShow = (event) => {
+      if (event.persisted && window.sessionStorage.getItem(closedSessionStorageKey) === 'true') {
+        const nextSessionId = createId();
+        window.sessionStorage.setItem(sessionStorageKey, nextSessionId);
+        window.sessionStorage.removeItem(closedSessionStorageKey);
+        setSessionId(nextSessionId);
+      }
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [sessionId, visitorId, companyId]);
+
+  const resetSession = async () => {
+    if (!await finalizeSession(sessionId)) return;
     const nextSessionId = createId();
     window.sessionStorage.setItem(sessionStorageKey, nextSessionId);
+    window.sessionStorage.removeItem(closedSessionStorageKey);
     setSessionId(nextSessionId);
-    setMessage('New simulated visit session started. Repeated Visit detection runs when the next page activity is recorded.');
+    setMessage('Session finalized and a new simulated visit session started.');
     setError('');
   };
 
@@ -68,16 +128,23 @@ export default function DemoErpPage() {
     setError('');
     setMessage('');
     setSubmitting(true);
+    let submissionRequest;
     try {
-      const result = await api('/activities/contact', {
+      submissionRequest = api('/activities/contact', {
         method: 'POST',
+        keepalive: true,
         body: JSON.stringify({ ...form, visitorId, sessionId })
       });
+      pendingActivityRequests.current.add(submissionRequest);
+      const result = await submissionRequest;
+      setCompanyId(result.company.id);
+      window.localStorage.setItem(companyStorageKey, result.company.id);
       setMessage(`Thanks. Your enquiry was received for ${result.company.name}; assignment status: ${result.routing.status.toLowerCase()}.`);
       setForm(initialForm);
     } catch (submissionError) {
       setError(submissionError.message);
     } finally {
+      if (submissionRequest) pendingActivityRequests.current.delete(submissionRequest);
       setSubmitting(false);
     }
   };
@@ -115,7 +182,7 @@ export default function DemoErpPage() {
     </header>
     <main className="mx-auto max-w-7xl space-y-6 px-5 py-6">
       <section className="sticky top-0 z-20 grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_1fr_auto]">
-        <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Simulated visitor ID<input value={visitorId} onChange={(event) => { setVisitorId(event.target.value); window.localStorage.setItem(visitorStorageKey, event.target.value); }} className="mt-1 text-sm normal-case" /></label>
+        <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Simulated visitor ID<input value={visitorId} onChange={(event) => { const nextVisitorId = event.target.value; setVisitorId(nextVisitorId); window.localStorage.setItem(visitorStorageKey, nextVisitorId); if (nextVisitorId !== visitorId) { setCompanyId(''); window.localStorage.removeItem(companyStorageKey); } }} className="mt-1 text-sm normal-case" /></label>
         <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Current session ID<input readOnly value={sessionId} className="mt-1 font-mono text-xs normal-case" /></label>
         <button onClick={resetSession} className="secondary self-end">Simulate Reopen</button>
       </section>

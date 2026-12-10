@@ -16,7 +16,7 @@ const equalsId = (left, right) => left?.toString() === right?.toString();
 
 const getCooldownMs = () => {
   const minutes = Number(process.env.SCORE_COOLDOWN_MINUTES || 30);
-  if (!Number.isFinite(minutes) || minutes <= 0) throw new AppError('SCORE_COOLDOWN_MINUTES must be a positive number', 500);
+  if (!Number.isFinite(minutes) || minutes < 0) throw new AppError('SCORE_COOLDOWN_MINUTES must be a non-negative number', 500);
   return minutes * 60 * 1000;
 };
 
@@ -96,8 +96,16 @@ export const recordActivity = async (actor, payload) => {
     await assertActivityCompanyAccess(actor, companyId);
   }
 
+  if (companyId) {
+    const company = await Company.findById(companyId).select('+intentScoredSessions');
+    if (company?.intentScoredSessions.includes(String(payload.sessionId).trim())) {
+      throw new AppError('This activity session has already been finalized', 409);
+    }
+  }
+
   const cooldownStart = new Date(Date.now() - getCooldownMs());
   const duplicate = await Activity.findOne({
+    companyId,
     sessionId: String(payload.sessionId).trim(),
     eventType: payload.eventType,
     visitedPage: String(payload.visitedPage).trim(),
@@ -333,6 +341,7 @@ export const submitContactForm = async (actor, payload) => {
     sessionId: payload.sessionId,
     eventType: 'Contact Form Submission',
     visitedPage: '/demo-erp/contact',
+    companyId: matchedCompany?._id || null,
     metadata: { form: 'visitor-enquiry' }
   });
   if (activityResult.duplicate) throw new AppError('A contact enquiry was already submitted in this session', 409);
@@ -371,7 +380,11 @@ export const submitContactForm = async (actor, payload) => {
       notes: payload.message
     });
     assignmentRequest = await createAssignmentRequest(company, lead);
-    await Activity.updateOne({ _id: activityResult.activity._id }, { $set: { companyId: company._id } });
+    await Activity.updateMany({
+      visitorId: String(payload.visitorId).trim(),
+      sessionId: String(payload.sessionId).trim(),
+      companyId: null
+    }, { $set: { companyId: company._id } });
   } catch (error) {
     if (activityResult.activity?._id) await Activity.deleteOne({ _id: activityResult.activity._id });
     if (assignmentRequest?._id) {

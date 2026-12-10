@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-This is the Task-00 architecture baseline for LeadLoom, using the MarketPulse specification. Modules 1–4 (authentication/users/RBAC, companies/accounts, contacts/leads, and website activity/visitor tracking) have been implemented; Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) is planned across existing views, while Modules 5–8 and AI integrations remain planned.
+This architecture record tracks LeadLoom against the MarketPulse specification. Modules 1–5 (authentication/users/RBAC, companies/accounts, contacts/leads, website activity/visitor tracking, and deterministic intent scoring) have been implemented; Modules 6–8, Section 12 AI integrations, and Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) remain planned.
 
 ## System shape
 
@@ -23,7 +23,7 @@ Secrets and database connectivity remain server-side. The client consumes API re
 | 2. Company & Account Management | companies, assignment, archive/search/filter | company queries and validated mutations | 12.3 Natural Language Search |
 | 3. Contact & Lead Management | contacts, leads, notes, approvals, follow-ups | company/contact/user references are validated | 12.2 AI Sales Assistant |
 | 4. Activity & Visitor Tracking | demo ERP events, visitor intake, activity retrieval, manager routing requests | normalizes activity and delegates Company/Contact/Lead writes to their services | None specified |
-| 5. Buying Intent Scoring | scoring, cooldown, deduplication, score timeline | consumes persisted eligible activities | 12.4 Advanced Intent Scoring |
+| 5. Buying Intent Scoring | scoring, cooldown, deduplication, score timeline | consumes persisted eligible activities on explicit session finalization | 12.4 Advanced Intent Scoring (deferred) |
 | 6. Marketing Campaigns | campaigns, audience selection, campaign accounts | queries eligible companies; does not own company records | 12.5 AI Campaign Generator |
 | 7. Analytics Dashboard | server-side KPI/chart aggregations | read-only aggregation over domain collections | 12.1 AI-Powered Account Summary |
 | 8. Tasks & Notifications | tasks, persisted notifications, future socket delivery | subscribes to domain events through explicit services | None specified |
@@ -31,7 +31,7 @@ Secrets and database connectivity remain server-side. The client consumes API re
 
 Modules may reference stable identifiers owned by another module, but may not duplicate another module's rules or mutate its records indirectly. Cross-module effects (for example, a lead assignment notification) should pass through a narrow service/event boundary. Module 9 modifies frontend webpage layouts over existing/planned views and must not alter backend business rules, RBAC, or database schemas unless explicitly approved.
 
-The public demo ERP at `/demo-erp` posts visitor events to Module 4. Activity ingestion stores normalized events and does not calculate Module 5 intent points. Visitor enquiries resolve a Company by exact normalized website host; new companies are created with their required initial Contact, and Leads are created through the Module 3 service boundary. Sales Manager routing state is persisted separately, with notification records for pending requests and unassigned fallback.
+The public demo ERP at `/demo-erp` posts visitor events to Module 4. Activity ingestion stores normalized events and does not calculate Module 5 intent points. On page close or explicit simulated session completion, the client sends a keepalive session-finalization request; Module 5 deduplicates and scores the session's company-linked activities on the backend. Visitor enquiries resolve a Company by exact normalized website host; new companies are created with their required initial Contact, and Leads are created through the Module 3 service boundary. Sales Manager routing state is persisted separately, with notification records for pending requests and unassigned fallback.
 
 ## RBAC and data scoping
 
@@ -59,11 +59,11 @@ The public demo ERP at `/demo-erp` posts visitor events to Module 4. Activity in
 | Contact Form Submission | +30 |
 | Repeated Website Visits | +10 |
 
-Scores are clamped to `0–100`: `0–39` is Low Intent, `40–69` Medium Intent, and `70–100` High Intent. The system must retain an explainable breakdown and chronology of contributing events.
+Scores are clamped to `0–100`: `0–39` is Low Intent, `40–69` Medium Intent, and `70–100` High Intent. Activity points are not applied while a session is active. The explicit `POST /api/activities/session-close` endpoint applies eligible company-linked events once per company/session; matching duplicate events are suppressed using company, session, event type, and page. The Company stores its persisted score, tier, active-cycle breakdown, last activity/scored times, and processed session IDs; Activity records capture their credited points and cycle for an explainable chronological timeline.
 
-`SCORE_COOLDOWN_MINUTES` defaults to `30`. A Module-5 implementation must define and test the exact renewal rule before release: repeat signals within the cooldown must not inflate the score, while eligible post-cooldown signals can be processed according to the documented rule. Deduplication must prevent a matching `companyId`, `sessionId`, `eventType`, and `visitedPage` event in the defined window from double-counting.
+`SCORE_COOLDOWN_MINUTES` defaults to `30` and accepts `0` to disable retention between completed cycles. Expiry alone does not clear or recompute a stored score. The first later activity session is scored against a fresh zero baseline when finalized; until that finalization, the previous score and tier remain stored. A repeated close is idempotent, and further activity for an already finalized company/session is rejected. Module 4 infers a `Repeated Visit` when the same visitor starts a distinct session after a prior visit and applies the same cooldown setting.
 
-Module 4 infers a repeated visit when the same visitor starts a distinct session after a prior visit. At most one repeated-visit event is stored per visitor during `SCORE_COOLDOWN_MINUTES` (default `30`); a newly recorded repeated event starts a new cooldown window. Module 5 remains responsible for interpreting stored activities as scoring inputs, cooldown-based score eligibility, score refresh, and deduplication math. The final score-refresh mechanism remains deferred: either recalculate on writes/expiry events (active) or safely recompute on reads (lazy).
+The deterministic Module 5 core is implemented. Section 12.4 Advanced Intent Scoring remains deferred until the eight core modules are complete; it must not alter deterministic score ownership, authorization, or fallback behavior.
 
 ## AI boundary and fallback behavior
 
@@ -71,4 +71,4 @@ Each mapped AI feature sits behind a validated backend service. Core CRUD, RBAC,
 
 ## API-first delivery rules
 
-Build and independently verify backend endpoints before attaching React views. Validate ObjectIds, reject unauthorized mutations, handle missing records predictably, and generate dashboard values from MongoDB aggregations rather than hardcoded numbers. Modules 1–4 have focused automated API tests using in-memory MongoDB; live MongoDB and browser end-to-end checks remain unverified.
+Build and independently verify backend endpoints before attaching React views. Validate ObjectIds, reject unauthorized mutations, handle missing records predictably, and generate dashboard values from MongoDB aggregations rather than hardcoded numbers. Modules 1–5 have focused automated API tests using in-memory MongoDB; live MongoDB and browser end-to-end checks remain unverified.

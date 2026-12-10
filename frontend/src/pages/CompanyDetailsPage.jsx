@@ -8,6 +8,7 @@ export default function CompanyDetailsPage() {
   const navigate = useNavigate();
   const { session, user } = useAuth();
   const [company, setCompany] = useState(null);
+  const [intent, setIntent] = useState(null);
   const [activities, setActivities] = useState([]);
   const [assignmentOptions, setAssignmentOptions] = useState([]);
   const [assignmentValue, setAssignmentValue] = useState('');
@@ -23,6 +24,9 @@ export default function CompanyDetailsPage() {
         setCompany(data.company);
         setAssignmentValue(user.role === 'Admin' ? data.company.assignedManager?._id || '' : data.company.assignedTo?._id || '');
       })
+      .catch((err) => { if (active) setError(err.message); });
+    api(`/companies/${id}/intent`, { token: session.token })
+      .then((data) => { if (active) setIntent(data.intent); })
       .catch((err) => { if (active) setError(err.message); });
     api(`/activities?companyId=${id}&limit=50`, { token: session.token })
       .then((data) => { if (active) setActivities(data.activities); })
@@ -85,8 +89,13 @@ export default function CompanyDetailsPage() {
         {user.role === 'Admin' && company.isArchived && <button disabled={saving} onClick={remove} className="w-full bg-red-700 px-3 py-2 text-white">Hard Delete</button>}
       </aside>
     </div>
-    <section className="grid gap-4 md:grid-cols-3">
-      <div className="border border-dashed border-gray-300 p-5 text-gray-500"><h3 className="font-semibold text-charcoal">Intent breakdown and timeline</h3><p className="mt-2 text-sm">Scoring is handled by Module 5.</p></div>
+    <section className="grid gap-4 md:grid-cols-2">
+      <div className="border border-gray-200 bg-white p-5 md:col-span-2"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold text-charcoal">Buying intent score</h3><p className="mt-1 text-sm text-gray-500">Score updates when a visitor session is finalized.</p></div><div className="flex items-center gap-3"><strong className="text-2xl tabular-nums text-charcoal">{intent?.intentScore ?? company.intentScore ?? 0}</strong><span className="rounded-full bg-alice-blue px-3 py-1 text-sm font-semibold text-dark-cyan">{intent?.intentTier || company.intentTier}</span></div></div>
+        <p className="mt-3 text-xs text-gray-500">{intent?.cooldown?.resetPending ? 'Cooldown elapsed; score remains stored until new activity is finalized.' : `Cooldown: ${intent?.cooldown?.minutes ?? 30} minutes`}{intent?.lastScoredAt ? ` · Last scored ${new Date(intent.lastScoredAt).toLocaleString()}` : ''}</p>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{(intent?.breakdown || []).map((item) => <div key={item.eventType} className="flex items-center justify-between rounded bg-alice-blue/50 px-3 py-2 text-sm"><span>{item.eventType}</span><span className="tabular-nums font-semibold text-charcoal">{item.points} pts <span className="font-normal text-gray-500">({item.activityCount})</span></span></div>)}</div>
+        <h4 className="mt-5 font-semibold text-charcoal">Chronological intent activity</h4>
+        {intent?.timeline?.length ? <ol className="mt-3 space-y-3">{intent.timeline.map((item) => <li key={item.id} className="flex gap-3 border-l-2 border-dark-cyan pl-3"><div className="min-w-0 flex-1"><p className="text-sm font-medium">{item.eventType} <span className="font-normal text-gray-500">· {item.visitedPage}</span></p><p className="text-xs text-gray-500">{new Date(item.timestamp).toLocaleString()}{item.contributesToCurrentScore ? ' · contributes to current score' : item.scored ? ' · scored in a previous cycle' : ' · awaiting session close'}</p></div><span className="whitespace-nowrap text-sm tabular-nums font-semibold text-dark-cyan">{item.scored ? `+${item.points}` : `up to ${item.potentialPoints}`} pts</span></li>)}</ol> : <p className="mt-2 text-sm text-gray-500">No intent activity recorded.</p>}
+      </div>
       <div className="border border-dashed border-gray-300 p-5 text-gray-500"><h3 className="font-semibold text-charcoal">Contacts</h3><p className="mt-2 text-sm">Manage contacts from the Contacts workspace.</p></div>
       <div className="border border-gray-200 bg-white p-5"><h3 className="font-semibold text-charcoal">Website activity</h3>
         {activities.length ? <ol className="mt-3 space-y-3">{activities.map((activity) => <li key={activity._id} className="border-l-2 border-dark-cyan pl-3"><p className="text-sm font-medium">{activity.eventType}</p><p className="text-xs text-gray-500">{activity.visitedPage} · {new Date(activity.timestamp).toLocaleString()}</p></li>)}</ol> : <p className="mt-2 text-sm text-gray-500">No website activity recorded.</p>}

@@ -2,9 +2,9 @@
 
 LeadLoom is a planned B2B sales and marketing intelligence platform for a jewellery ERP provider. It follows the MarketPulse specification and is intended to use MongoDB, Express.js, React.js, Node.js, and Socket.IO.
 
-**Current status:** Modules 1–4 are implemented. Module 1 provides authentication, user management, and RBAC. Module 2 provides company/account management, two-tier assignment, persisted Admin review notifications, and React list/detail controls. Module 3 provides contacts, leads, mandatory initial company contacts, inline company creation, pending representative lead approval/rejection, and role-scoped React views. Module 4 provides the public demo ERP, activity ingestion/retrieval, visitor enquiry intake, and persistent Sales Manager routing requests. Module 5 intent scoring remains separate and is not calculated during activity ingestion. Backend API tests use isolated in-memory MongoDB; a live MongoDB instance and browser end-to-end flows have not been verified. Module 9 (**Frontend and Web Design**) remains planned.
+**Current status:** Modules 1–5 are implemented. Module 1 provides authentication, user management, and RBAC. Module 2 provides company/account management, two-tier assignment, persisted Admin review notifications, and React list/detail controls. Module 3 provides contacts, leads, mandatory initial company contacts, inline company creation, pending representative lead approval/rejection, and role-scoped React views. Module 4 provides the public demo ERP, activity ingestion/retrieval, visitor enquiry intake, and persistent Sales Manager routing requests. Module 5 applies deterministic intent points only when an activity session is finalized, preserves the last score after cooldown expiry, and resets the scoring cycle when later activity is finalized. Section 12.4 Advanced Intent Scoring remains deferred until all eight core modules are complete. Backend API tests use isolated in-memory MongoDB; a live MongoDB instance and browser end-to-end flows have not been verified. Module 9 (**Frontend and Web Design**) remains planned.
 
-**Task 04 verification (10 December 2026):** `npm test` passed 4 suites / 33 tests. `npm run build` passed and transformed 45 modules. No live MongoDB or browser end-to-end verification was performed.
+**Task 05 verification (10 December 2026):** `npm test` passed 5 suites / 38 tests. `npm run build` passed and transformed 45 modules. No live MongoDB or browser end-to-end verification was performed.
 
 ## Scope & Build Approach
 - **Full Feature Target:** All 8 core modules plus all 5 Section 12 AI capabilities and **Module 9 (Frontend and Web Design)** are planned for inclusion, with core modules built first, Section 12 AI features handled according to project decisions, and Module 9 covering frontend webpage layout modifications without altering backend business logic or database schemas unless explicitly needed.
@@ -46,4 +46,5 @@ docs/
   tasks/task-02-company-account-management.md
   tasks/task-03-contact-lead-management.md
   tasks/task-04-website-activity-visitor-tracking.md
+  tasks/task-05-intent-scoring-engine.md
   tasks/task-09-frontend-web-design.md

@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { authorize, protect } from '../middleware/authMiddleware.js';
 import { validateObjectId } from '../middleware/validationMiddleware.js';
-import { getCompanies, getCompanyAssignmentOptions, addCompany, getCompanyById, patchCompany, archiveCompany, restoreCompany, applyDeletionRequest, removeCompany } from '../controllers/companyController.js';
+import { getCompanies, getCompanyIntentScore, getCompanyAssignmentOptions, addCompany, getCompanyById, patchCompany, archiveCompany, restoreCompany, applyDeletionRequest, removeCompany } from '../controllers/companyController.js';
 
 const router = Router();
 router.use(protect);
 router.route('/').get(authorize('Admin', 'Sales Manager', 'Marketing Manager', 'Sales Representative'), getCompanies)
   .post(authorize('Admin', 'Sales Manager'), addCompany);
 router.get('/assignment-options', authorize('Admin', 'Sales Manager'), getCompanyAssignmentOptions);
+router.get('/:id/intent', authorize('Admin', 'Sales Manager', 'Marketing Manager', 'Sales Representative'), validateObjectId(), getCompanyIntentScore);
 router.route('/:id').get(authorize('Admin', 'Sales Manager', 'Marketing Manager', 'Sales Representative'), validateObjectId(), getCompanyById)
   .patch(authorize('Admin', 'Sales Manager', 'Marketing Manager', 'Sales Representative'), validateObjectId(), patchCompany)
   .put(authorize('Admin', 'Sales Manager', 'Marketing Manager', 'Sales Representative'), validateObjectId(), patchCompany)

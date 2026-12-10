@@ -28,12 +28,14 @@
 **Why:** A disconnected user must still see important events.  
 **Consequence:** Socket messages are not the source of truth.
 
-## ADR-005: Defer score-refresh mechanism until Module 5
+## ADR-005: Apply intent score on session finalization
 
-**Status:** Deferred.  
-**Question:** Should cooldown-expiry scoring use active recomputation or lazy recomputation on read?  
-**Decision owner:** Candidate, before implementation.  
-**Constraint:** All reads and aggregates must report a consistent score/tier and duplicate activity must never add points twice.
+**Status:** Accepted and implemented for Module 5.
+**Decision:** Activity points are applied by the backend only when `/api/activities/session-close` finalizes the visitor's session. The Company stores score, tier, current-cycle breakdown, last activity/scored timestamps, and processed session IDs; Activity documents store credited points and cycle timestamps for the timeline.
+**Why:** Active browsing must not inflate persisted account scores, and repeated page-close/unload signals must not add points twice.
+**Cooldown rule:** `SCORE_COOLDOWN_MINUTES` defaults to `30` and may be `0`. Expiration alone retains the persisted score. New activity after the cooldown starts a fresh zero-based cycle when that session is finalized.
+**Deduplication:** Repeated matching `companyId + sessionId + eventType + visitedPage` events are counted at most once in the session. Activity ingestion rejects new company-linked events for already-finalized sessions.
+**Consequence:** The UI shows the last persisted score while a new session is active or awaiting finalization. Section 12.4 Advanced Intent Scoring remains deferred until all eight core modules are complete.
 
 ## ADR-006: Use canonical documents under `docs/`
 

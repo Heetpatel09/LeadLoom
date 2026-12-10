@@ -13,7 +13,7 @@ This document records the MongoDB/Mongoose schema baseline. The `Users`, `Compan
 
 ## 2. `Companies`
 
-- Fields: `name` (required), `website`, `industry` (required), `location` (required), `employeeCount`, `annualRevenue`, `companySize` (Small | Medium | Large), `status` (Prospect | Customer | Inactive), `intentScore` (`0–100`, default `0`), `intentTier` (Low Intent | Medium Intent | High Intent), nullable `assignedManager` → `Users` (the managing Sales Manager), nullable `assignedTo` → `Users` (the Sales Representative), and `isArchived` (default false).
+- Fields: `name` (required), `website`, `industry` (required), `location` (required), `employeeCount`, `annualRevenue`, `companySize` (Small | Medium | Large), `status` (Prospect | Customer | Inactive), `intentScore` (`0–100`, default `0`), `intentTier` (Low Intent | Medium Intent | High Intent), `intentScoreBreakdown` (current-cycle activity counts and credited points), `intentCycleStartedAt`, `intentLastActivityAt`, `intentScoreUpdatedAt`, and an internal `intentScoredSessions` list used for session-close idempotency; nullable `assignedManager` → `Users` (the managing Sales Manager), nullable `assignedTo` → `Users` (the Sales Representative), and `isArchived` (default false).
 - Deletion lifecycle fields: `deletionRequested` (default false), `deletionStatus` (None | Pending Deletion), nullable `deletionRequestedBy` → `Users`, and nullable `deletionRequestedAt`.
 - Assignment constraints: Admins may assign the managing Sales Manager; only that manager may assign a direct-report active Sales Representative. A Sales Manager-created company is assigned to that manager and creates an Admin review notification. Assignment option counts include archived companies.
 - Indexes: text `{ name: "text" }`; `{ industry: 1, location: 1, companySize: 1, status: 1 }`; `{ intentScore: -1 }`; `{ annualRevenue: -1 }`; `{ assignedManager: 1, isArchived: 1 }`; `{ assignedTo: 1, isArchived: 1 }`.
@@ -31,9 +31,9 @@ This document records the MongoDB/Mongoose schema baseline. The `Users`, `Compan
 
 ## 5. `Activities`
 
-- Fields: nullable `companyId` → `Companies`, optional `visitorId`, `sessionId` (required), `eventType` (`Homepage Visit` | `Product Page Visit` | `Pricing Page Visit` | `Brochure Download` | `Contact Form Submission` | `Repeated Visit`), `visitedPage` (required), `timestamp` (default now), and optional `metadata`.
-- Indexes: `{ companyId: 1, timestamp: -1 }`, `{ sessionId: 1, eventType: 1, visitedPage: 1, timestamp: -1 }`, and `{ visitorId: 1, timestamp: -1 }`.
-- Activity ingestion does not award points or update Company intent fields; those responsibilities belong to Module 5. A repeated visit is inferred on a distinct session for a known visitor and limited to one repeated event per visitor per configured cooldown. Recording that event starts the next cooldown interval.
+- Fields: nullable `companyId` → `Companies`, optional `visitorId`, `sessionId` (required), `eventType` (`Homepage Visit` | `Product Page Visit` | `Pricing Page Visit` | `Brochure Download` | `Contact Form Submission` | `Repeated Visit`), `visitedPage` (required), `timestamp` (default now), nullable `scoredPoints` and `scoreCycleStartedAt` written by Module 5, and optional `metadata`.
+- Indexes: `{ companyId: 1, timestamp: -1 }`, `{ companyId: 1, sessionId: 1, eventType: 1, visitedPage: 1, timestamp: -1 }`, `{ sessionId: 1, eventType: 1, visitedPage: 1, timestamp: -1 }`, and `{ visitorId: 1, timestamp: -1 }`.
+- Activity ingestion does not award points or update Company intent fields; those responsibilities belong to Module 5. `POST /api/activities/session-close` applies activity once for a company/session. A repeated visit is inferred on a distinct session for a known visitor and limited to one repeated event per visitor per configured cooldown. A completed score remains stored when cooldown elapses; a later session starts a fresh cycle when that session is finalized.
 
 ## 6. `Campaigns`
 
