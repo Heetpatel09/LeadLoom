@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import Company from '../models/Company.js';
+import Company, { INTENT_TIERS } from '../models/Company.js';
 import User from '../models/User.js';
 import Contact from '../models/Contact.js';
 import AppError from '../utils/AppError.js';
@@ -131,6 +131,14 @@ export const listCompanies = async (actor, query) => {
   const match = roleQuery(actor, query);
   for (const field of ['industry', 'location', 'companySize', 'status']) {
     if (query[field]) match[field] = query[field];
+  }
+  if (query.companyId) {
+    if (!isObjectId(query.companyId)) throw new AppError('Invalid company identifier', 400);
+    match._id = new mongoose.Types.ObjectId(query.companyId);
+  }
+  if (query.intentTier) {
+    if (!INTENT_TIERS.includes(query.intentTier)) throw new AppError('Invalid intent tier', 400);
+    match.intentTier = query.intentTier;
   }
   if (query.search?.trim()) match.$text = { $search: query.search.trim() };
 

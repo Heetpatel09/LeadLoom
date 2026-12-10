@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-This architecture record tracks LeadLoom against the MarketPulse specification. Modules 1–6 (authentication/users/RBAC, companies/accounts, contacts/leads, website activity/visitor tracking, deterministic intent scoring, and deterministic marketing campaigns) have been implemented; Modules 7–8, Section 12 AI integrations, and Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) remain planned.
+This architecture record tracks LeadLoom against the MarketPulse specification. Modules 1–7 (authentication/users/RBAC, companies/accounts, contacts/leads, website activity/visitor tracking, deterministic intent scoring, deterministic marketing campaigns, and deterministic analytics) have been implemented; Module 8, Section 12 AI integrations, and Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) remain planned.
 
 ## System shape
 
@@ -25,7 +25,7 @@ Secrets and database connectivity remain server-side. The client consumes API re
 | 4. Activity & Visitor Tracking | demo ERP events, visitor intake, activity retrieval, manager routing requests | normalizes activity and delegates Company/Contact/Lead writes to their services | None specified |
 | 5. Buying Intent Scoring | scoring, cooldown, deduplication, score timeline | consumes persisted eligible activities on explicit session finalization | 12.4 Advanced Intent Scoring (deferred) |
 | 6. Marketing Campaigns | campaigns, audience selection, campaign accounts, deterministic performance metrics | uses the Company service boundary for active-company matching and role-scoped company visibility; does not own company records | 12.5 AI Campaign Generator (deferred) |
-| 7. Analytics Dashboard | server-side KPI/chart aggregations | read-only aggregation over domain collections | 12.1 AI-Powered Account Summary |
+| 7. Analytics Dashboard | server-side KPI/chart aggregations | read-only, role-scoped aggregation over domain collections | 12.1 AI-Powered Account Summary (deferred) |
 | 8. Tasks & Notifications | tasks, persisted notifications, future socket delivery | subscribes to domain events through explicit services | None specified |
 | 9. Frontend and Web Design | frontend webpage layout structure and visual layout | consumes existing API contracts and backend-enforced permissions | None specified |
 
@@ -46,6 +46,8 @@ The public demo ERP at `/demo-erp` posts visitor events to Module 4. Activity in
 - Archived companies require archive-first lifecycle handling. A deletion request locks further mutation to Admin approval; hard deletion requires Admin action after cross-record cleanup.
 - Admins and Sales Managers may create companies; a Sales Manager-created company is automatically assigned to that manager and a persisted `COMPANY_REVIEW_REQUESTED` notification is created for active Admins. Sales Representatives cannot create companies. A lead created by a Sales Representative remains pending until a permitted manager approves or rejects it.
 - The protected company assignment-options endpoint returns active Sales Managers to Admins and active direct-report Sales Representatives to Sales Managers, including server-calculated company assignment counts. Counts include archived assigned companies.
+- `/api/analytics/dashboard` is protected and read-only. Admin analytics include archived records; Sales Managers see active records for companies they manage; Sales Representatives see active records for companies assigned to them and only their own assigned leads; Marketing Managers see active companies and approved leads only. Pending leads are included for Admins and permitted Sales roles in total-lead and conversion-rate calculations.
+- Analytics groups lead stages and monthly generation, companies by industry, campaign-account performance, high-intent companies, and Sales Representative performance in MongoDB. Campaign metrics for Sales roles include only visible company associations; archived company associations are excluded from campaign performance. The dashboard renders all values from this endpoint and links a selected high-intent company to the matching `/companies` filters.
 - Before hard deletion, linked records must be reassigned or cleared. Deactivation keeps the user record and creates an immediate-senior notification (`managerId` when present; otherwise the appropriate Sales Manager or Admin).
 
 ## Deterministic intent scoring
@@ -77,4 +79,4 @@ Each mapped AI feature sits behind a validated backend service. Core CRUD, RBAC,
 
 ## API-first delivery rules
 
-Build and independently verify backend endpoints before attaching React views. Validate ObjectIds, reject unauthorized mutations, handle missing records predictably, and generate dashboard values from MongoDB aggregations rather than hardcoded numbers. Modules 1–5 have focused automated API tests using in-memory MongoDB; live MongoDB and browser end-to-end checks remain unverified.
+Build and independently verify backend endpoints before attaching React views. Validate ObjectIds, reject unauthorized mutations, handle missing records predictably, and generate dashboard values from MongoDB aggregations rather than hardcoded numbers. Modules 1–7 have focused automated API tests using in-memory MongoDB; live MongoDB and browser end-to-end checks remain unverified.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 
@@ -7,9 +7,10 @@ const emptyCompany = { name: '', website: '', industry: '', location: '', employ
 
 export default function CompaniesPage() {
   const { session, user } = useAuth();
+  const [searchParams] = useSearchParams();
   const [companies, setCompanies] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
-  const [filters, setFilters] = useState({ search: '', industry: '', location: '', companySize: '', status: '', isArchived: 'false', sort: 'createdAt', order: 'desc' });
+  const [filters, setFilters] = useState(() => ({ search: '', industry: '', location: '', companySize: '', status: '', isArchived: searchParams.get('isArchived') || 'false', sort: 'createdAt', order: 'desc', companyId: searchParams.get('companyId') || '', intentTier: searchParams.get('intentTier') || '' }));
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyCompany);
@@ -21,9 +22,17 @@ export default function CompaniesPage() {
   useEffect(() => { const timer = setTimeout(() => setDebouncedSearch(filters.search), 300); return () => clearTimeout(timer); }, [filters.search]);
 
   useEffect(() => {
+    const companyId = searchParams.get('companyId') || '';
+    const intentTier = searchParams.get('intentTier') || '';
+    const isArchived = searchParams.get('isArchived') || 'false';
+    setFilters((current) => ({ ...current, companyId, intentTier, isArchived }));
+    setPagination((current) => ({ ...current, page: 1 }));
+  }, [searchParams]);
+
+  useEffect(() => {
     const params = new URLSearchParams();
     if (debouncedSearch) params.set('search', debouncedSearch);
-    ['industry', 'location', 'companySize', 'status', 'isArchived', 'sort', 'order'].forEach((key) => {
+    ['industry', 'location', 'companySize', 'status', 'isArchived', 'sort', 'order', 'companyId', 'intentTier'].forEach((key) => {
       if (filters[key]) params.set(key, filters[key]);
     });
     params.set('page', String(pagination.page));
@@ -73,6 +82,10 @@ export default function CompaniesPage() {
   return <div className="space-y-4">
     <div className="flex items-center justify-between"><div><h1 className="text-2xl font-bold text-charcoal">Companies</h1><p className="text-sm text-gray-500">{pagination.total} accounts</p></div>{canCreate && <button onClick={() => { setError(''); setNotice(''); setShowForm(true); }} className="bg-dark-cyan px-4 py-2 font-semibold text-white">+ Add Company</button>}</div>
     {notice && <div className="border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm text-emerald-800">{notice}</div>}
+    {(filters.companyId || filters.intentTier) && <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-cyan/30 bg-alice px-4 py-2 text-sm text-charcoal">
+      <span>{filters.intentTier || 'Dashboard company'} filter applied{filters.companyId ? ' · exact company selected' : ''}</span>
+      <button onClick={() => { setFilters((current) => ({ ...current, companyId: '', intentTier: '' })); setPagination((current) => ({ ...current, page: 1 })); }} className="px-2 py-1 text-dark-cyan underline">Clear dashboard filter</button>
+    </div>}
     {error && <div className="border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-700">{error}</div>}
     <div className="sticky top-0 z-10 grid gap-2 border-b border-gray-200 bg-white py-3 md:grid-cols-[minmax(180px,2fr)_1fr_1fr_1fr_1fr]">
       <input value={filters.search} onChange={(event) => setFilters({ ...filters, search: event.target.value })} placeholder="Search company name" className="border px-3 py-2" />
