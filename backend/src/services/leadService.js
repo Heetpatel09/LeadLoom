@@ -154,6 +154,19 @@ export const createLead = async (actor, payload) => {
   }
 };
 
+export const createVisitorLead = async ({ companyId, contactId, title, notes }) => {
+  return Lead.create({
+    title,
+    companyId,
+    contactId,
+    assignedTo: null,
+    stage: 'New',
+    estimatedValue: 0,
+    notes: notes ? [{ text: String(notes).trim(), createdBy: null, createdAt: new Date() }] : [],
+    approvalStatus: 'Approved'
+  });
+};
+
 export const getLead = async (actor, id) => {
   if (!isObjectId(id)) throw new AppError('Invalid lead identifier', 400);
   const lead = await Lead.findById(id).populate('companyId', 'name industry location isArchived assignedManager').populate('contactId', 'firstName lastName email').populate('assignedTo', 'name email role').populate('approvedBy', 'name role');

@@ -8,6 +8,7 @@ export default function CompanyDetailsPage() {
   const navigate = useNavigate();
   const { session, user } = useAuth();
   const [company, setCompany] = useState(null);
+  const [activities, setActivities] = useState([]);
   const [assignmentOptions, setAssignmentOptions] = useState([]);
   const [assignmentValue, setAssignmentValue] = useState('');
   const [optionsLoading, setOptionsLoading] = useState(false);
@@ -22,6 +23,9 @@ export default function CompanyDetailsPage() {
         setCompany(data.company);
         setAssignmentValue(user.role === 'Admin' ? data.company.assignedManager?._id || '' : data.company.assignedTo?._id || '');
       })
+      .catch((err) => { if (active) setError(err.message); });
+    api(`/activities?companyId=${id}&limit=50`, { token: session.token })
+      .then((data) => { if (active) setActivities(data.activities); })
       .catch((err) => { if (active) setError(err.message); });
     if (['Admin', 'Sales Manager'].includes(user.role)) {
       setOptionsLoading(true);
@@ -81,6 +85,12 @@ export default function CompanyDetailsPage() {
         {user.role === 'Admin' && company.isArchived && <button disabled={saving} onClick={remove} className="w-full bg-red-700 px-3 py-2 text-white">Hard Delete</button>}
       </aside>
     </div>
-    <section className="grid gap-4 md:grid-cols-3">{['Intent breakdown and timeline','Contacts','Leads and activities'].map((title) => <div key={title} className="border border-dashed border-gray-300 p-5 text-gray-500"><h3 className="font-semibold text-charcoal">{title}</h3><p className="mt-2 text-sm">Ready for the corresponding later module.</p></div>)}</section>
+    <section className="grid gap-4 md:grid-cols-3">
+      <div className="border border-dashed border-gray-300 p-5 text-gray-500"><h3 className="font-semibold text-charcoal">Intent breakdown and timeline</h3><p className="mt-2 text-sm">Scoring is handled by Module 5.</p></div>
+      <div className="border border-dashed border-gray-300 p-5 text-gray-500"><h3 className="font-semibold text-charcoal">Contacts</h3><p className="mt-2 text-sm">Manage contacts from the Contacts workspace.</p></div>
+      <div className="border border-gray-200 bg-white p-5"><h3 className="font-semibold text-charcoal">Website activity</h3>
+        {activities.length ? <ol className="mt-3 space-y-3">{activities.map((activity) => <li key={activity._id} className="border-l-2 border-dark-cyan pl-3"><p className="text-sm font-medium">{activity.eventType}</p><p className="text-xs text-gray-500">{activity.visitedPage} · {new Date(activity.timestamp).toLocaleString()}</p></li>)}</ol> : <p className="mt-2 text-sm text-gray-500">No website activity recorded.</p>}
+      </div>
+    </section>
   </div>;
 }

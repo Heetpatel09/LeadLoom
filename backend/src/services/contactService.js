@@ -71,6 +71,21 @@ export const createContact = async (actor, payload) => {
   return Contact.create(clean);
 };
 
+export const resolveVisitorContact = async (companyId, payload) => {
+  const email = String(payload.email || '').trim().toLowerCase();
+  const existing = await Contact.findOne({ companyId, email });
+  if (existing) return { contact: existing, created: false };
+  const contact = await Contact.create({
+    firstName: payload.firstName,
+    lastName: payload.lastName,
+    email,
+    phone: payload.phone || null,
+    designation: payload.designation || null,
+    companyId
+  });
+  return { contact, created: true };
+};
+
 export const getContact = async (actor, id) => {
   if (!isObjectId(id)) throw new AppError('Invalid contact identifier', 400);
   const contact = await Contact.findById(id).populate('companyId', 'name isArchived assignedManager assignedTo');

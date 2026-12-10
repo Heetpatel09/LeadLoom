@@ -1,0 +1,156 @@
+import { useEffect, useState } from 'react';
+import { api } from '../services/api.js';
+
+const visitorStorageKey = 'leadloom.demo.visitorId';
+const sessionStorageKey = 'leadloom.demo.sessionId';
+const pages = ['Home', 'Product', 'Pricing', 'About', 'Contact'];
+const initialForm = {
+  company: { name: '', website: '', industry: 'Jewellery', location: '' },
+  contact: { firstName: '', lastName: '', email: '', phone: '', designation: '' },
+  subject: '',
+  message: ''
+};
+
+const createId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const storedId = (storage, key) => {
+  const saved = storage.getItem(key);
+  if (saved) return saved;
+  const id = createId();
+  storage.setItem(key, id);
+  return id;
+};
+
+export default function DemoErpPage() {
+  const [page, setPage] = useState('Home');
+  const [visitorId, setVisitorId] = useState(() => storedId(window.localStorage, visitorStorageKey));
+  const [sessionId, setSessionId] = useState(() => storedId(window.sessionStorage, sessionStorageKey));
+  const [form, setForm] = useState(initialForm);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const track = async (eventType, visitedPage, metadata) => {
+    try {
+      await api('/activities', {
+        method: 'POST',
+        body: JSON.stringify({ visitorId, sessionId, eventType, visitedPage, metadata })
+      });
+    } catch (trackingError) {
+      setError(`Activity could not be recorded: ${trackingError.message}`);
+    }
+  };
+
+  useEffect(() => {
+    const eventTypes = {
+      Home: 'Homepage Visit',
+      Product: 'Product Page Visit',
+      Pricing: 'Pricing Page Visit'
+    };
+    const eventType = eventTypes[page];
+    if (!eventType) return;
+    track(eventType, `/demo-erp/${page.toLowerCase()}`);
+  }, [page, sessionId, visitorId]);
+
+  const resetSession = () => {
+    const nextSessionId = createId();
+    window.sessionStorage.setItem(sessionStorageKey, nextSessionId);
+    setSessionId(nextSessionId);
+    setMessage('New simulated visit session started. Repeated Visit detection runs when the next page activity is recorded.');
+    setError('');
+  };
+
+  const updateNested = (section, field, value) => {
+    setForm((current) => ({ ...current, [section]: { ...current[section], [field]: value } }));
+  };
+
+  const submitContact = async (event) => {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+    setSubmitting(true);
+    try {
+      const result = await api('/activities/contact', {
+        method: 'POST',
+        body: JSON.stringify({ ...form, visitorId, sessionId })
+      });
+      setMessage(`Thanks. Your enquiry was received for ${result.company.name}; assignment status: ${result.routing.status.toLowerCase()}.`);
+      setForm(initialForm);
+    } catch (submissionError) {
+      setError(submissionError.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const downloadBrochure = async () => {
+    await track('Brochure Download', '/demo-erp/brochure');
+    const content = [
+      'LeadLoom Jewellery ERP',
+      '',
+      'A demonstration overview of inventory, sales, customer, and business workflows.',
+      'This sample brochure contains illustrative product information only.'
+    ].join('\n');
+    const href = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
+    const anchor = document.createElement('a');
+    anchor.href = href;
+    anchor.download = 'leadloom-jewellery-erp-brochure.txt';
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(href), 0);
+  };
+
+  const heading = {
+    Home: 'Jewellery operations, connected.',
+    Product: 'One workspace for your ERP operations.',
+    Pricing: 'Choose a plan that fits your business.',
+    About: 'Built around jewellery business workflows.',
+    Contact: 'Talk to our team.'
+  }[page];
+
+  return <div className="min-h-screen bg-alice font-sans text-charcoal">
+    <header className="bg-charcoal text-white">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5">
+        <div><p className="text-xs uppercase tracking-[0.2em] text-white/65">LeadLoom Demo</p><p className="text-lg font-bold">Jewellery ERP</p></div>
+        <nav className="flex flex-wrap gap-1">{pages.map((item) => <button key={item} onClick={() => { setPage(item); setError(''); setMessage(''); }} className={`rounded px-3 py-2 text-sm ${page === item ? 'bg-cyan text-white' : 'text-white/80 hover:bg-white/10'}`}>{item}</button>)}</nav>
+      </div>
+    </header>
+    <main className="mx-auto max-w-7xl space-y-6 px-5 py-6">
+      <section className="sticky top-0 z-20 grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_1fr_auto]">
+        <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Simulated visitor ID<input value={visitorId} onChange={(event) => { setVisitorId(event.target.value); window.localStorage.setItem(visitorStorageKey, event.target.value); }} className="mt-1 text-sm normal-case" /></label>
+        <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Current session ID<input readOnly value={sessionId} className="mt-1 font-mono text-xs normal-case" /></label>
+        <button onClick={resetSession} className="secondary self-end">Simulate Reopen</button>
+      </section>
+      {(error || message) && <div className={`rounded-md px-4 py-3 text-sm ${error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}>{error || message}</div>}
+      <section className="grid gap-6 overflow-hidden rounded-xl bg-white shadow-sm lg:grid-cols-[1.1fr_0.9fr]">
+        <div className="flex flex-col justify-center p-8 md:p-12">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan">LeadLoom for jewellery businesses</p>
+          <h1 className="mt-4 max-w-xl text-4xl font-bold leading-tight md:text-5xl">{heading}</h1>
+          <p className="mt-5 max-w-xl text-slate-600">Connect customer enquiries with company records and sales follow-up. This demonstration site records visitor activity for the LeadLoom workspace.</p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <button className="primary" onClick={() => setPage('Contact')}>Request a conversation</button>
+            <button className="secondary" onClick={downloadBrochure}>Download brochure</button>
+          </div>
+        </div>
+        <div className="min-h-72 bg-gradient-to-br from-cyan/20 via-alice to-charcoal/10 p-8">
+          <div className="flex h-full min-h-72 flex-col justify-between rounded-lg border border-white/80 bg-white/70 p-6 backdrop-blur">
+            <div><p className="text-sm font-semibold text-cyan">Workspace preview</p><p className="mt-2 text-2xl font-bold">Your business at a glance</p><p className="mt-2 text-sm text-slate-600">Inventory • Customers • Sales • Follow-up</p></div>
+            <div className="grid grid-cols-2 gap-3">
+              {['Orders','Customers','Products','Enquiries'].map((label, index) => <div key={label} className="rounded-md bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-bold tabular-nums">{['01','02','03','04'][index]}</p></div>)}
+            </div>
+          </div>
+        </div>
+      </section>
+      {page === 'Product' && <section className="grid gap-4 md:grid-cols-3">{[['Inventory control','Track products and stock movement.'],['Sales workflows','Keep orders and customer follow-up connected.'],['Business visibility','Review operational information in one place.']].map(([title, detail]) => <article key={title} className="card"><h2 className="font-bold">{title}</h2><p className="mt-2 text-sm text-slate-600">{detail}</p></article>)}</section>}
+      {page === 'Pricing' && <section className="card max-w-2xl"><h2 className="text-xl font-bold">Plans configured for your needs</h2><p className="mt-2 text-slate-600">Contact our team for a product walkthrough and pricing details. No prices are displayed in this demo.</p></section>}
+      {page === 'About' && <section className="card max-w-3xl"><h2 className="text-xl font-bold">A focused jewellery ERP demonstration</h2><p className="mt-2 text-slate-600">This sample illustrates how a jewellery business website can connect an enquiry with company, contact, and sales follow-up records.</p></section>}
+      {page === 'Contact' && <section className="grid gap-6 lg:grid-cols-[0.7fr_1.3fr]"><div className="card"><h2 className="text-xl font-bold">Start a conversation</h2><p className="mt-2 text-sm text-slate-600">Share your company and contact details. Our demonstration workflow records the enquiry and routes it for Sales Manager review.</p></div><form onSubmit={submitContact} className="grid gap-3 rounded-lg bg-white p-6 shadow-sm md:grid-cols-2">
+        <h2 className="text-xl font-bold md:col-span-2">Contact enquiry</h2>
+        {['name','website','industry','location'].map((field) => <label key={field} className="text-sm capitalize">{field === 'name' ? 'Company name' : field}<input required={['name','industry','location'].includes(field)} type={field === 'website' ? 'url' : 'text'} value={form.company[field]} onChange={(event) => updateNested('company', field, event.target.value)} /></label>)}
+        {['firstName','lastName','email','phone','designation'].map((field) => <label key={field} className="text-sm capitalize">{field.replace(/([A-Z])/g,' $1')}<input required={['firstName','lastName','email'].includes(field)} type={field === 'email' ? 'email' : 'text'} value={form.contact[field]} onChange={(event) => updateNested('contact', field, event.target.value)} /></label>)}
+        <label className="text-sm md:col-span-2">Subject<input value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} /></label>
+        <label className="text-sm md:col-span-2">How can we help?<textarea rows="4" maxLength="2000" value={form.message} onChange={(event) => setForm({ ...form, message: event.target.value })} className="mt-1 w-full rounded border border-slate-300 px-3 py-2" /></label>
+        <button type="submit" disabled={submitting} className="primary md:col-span-2">{submitting ? 'Sending...' : 'Send enquiry'}</button>
+      </form></section>}
+    </main>
+    <footer className="mt-10 bg-charcoal px-5 py-6 text-center text-sm text-white/70">LeadLoom demo ERP • Sample visitor tracking</footer>
+  </div>;
+}

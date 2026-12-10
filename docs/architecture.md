@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-This is the Task-00 architecture baseline for LeadLoom, using the MarketPulse specification. Modules 1–3 (authentication/users/RBAC, companies/accounts, and contacts/leads) have been implemented; Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) is planned across existing views, while the remaining modules, real-time service, and AI integrations remain planned.
+This is the Task-00 architecture baseline for LeadLoom, using the MarketPulse specification. Modules 1–4 (authentication/users/RBAC, companies/accounts, contacts/leads, and website activity/visitor tracking) have been implemented; Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) is planned across existing views, while Modules 5–8 and AI integrations remain planned.
 
 ## System shape
 
@@ -10,7 +10,7 @@ The planned system has four independently deployable concerns:
 
 1. **React client and demo ERP website** — authenticated workspace views plus public/demo pages that submit website activity through an API.
 2. **Express API** — authentication, authorization, deterministic domain rules, CRUD endpoints, aggregation endpoints, and input validation.
-3. **MongoDB** — the nine persisted collections described in [database-design.md](database-design.md).
+3. **MongoDB** — the ten persisted collections described in [database-design.md](database-design.md).
 4. **Socket.IO notification channel** — a future delivery mechanism for persisted notifications; it must never be the only record of an important event.
 
 Secrets and database connectivity remain server-side. The client consumes API responses and must not calculate authoritative scores, RBAC decisions, or dashboard metrics.
@@ -22,7 +22,7 @@ Secrets and database connectivity remain server-side. The client consumes API re
 | 1. Auth & User Management | identity, session, user lifecycle, RBAC | authenticated actor and role/active-state checks | None specified |
 | 2. Company & Account Management | companies, assignment, archive/search/filter | company queries and validated mutations | 12.3 Natural Language Search |
 | 3. Contact & Lead Management | contacts, leads, notes, approvals, follow-ups | company/contact/user references are validated | 12.2 AI Sales Assistant |
-| 4. Activity & Visitor Tracking | demo ERP events and activity ingestion | receives normalized activity events | None specified |
+| 4. Activity & Visitor Tracking | demo ERP events, visitor intake, activity retrieval, manager routing requests | normalizes activity and delegates Company/Contact/Lead writes to their services | None specified |
 | 5. Buying Intent Scoring | scoring, cooldown, deduplication, score timeline | consumes persisted eligible activities | 12.4 Advanced Intent Scoring |
 | 6. Marketing Campaigns | campaigns, audience selection, campaign accounts | queries eligible companies; does not own company records | 12.5 AI Campaign Generator |
 | 7. Analytics Dashboard | server-side KPI/chart aggregations | read-only aggregation over domain collections | 12.1 AI-Powered Account Summary |
@@ -30,6 +30,8 @@ Secrets and database connectivity remain server-side. The client consumes API re
 | 9. Frontend and Web Design | frontend webpage layout structure and visual layout | consumes existing API contracts and backend-enforced permissions | None specified |
 
 Modules may reference stable identifiers owned by another module, but may not duplicate another module's rules or mutate its records indirectly. Cross-module effects (for example, a lead assignment notification) should pass through a narrow service/event boundary. Module 9 modifies frontend webpage layouts over existing/planned views and must not alter backend business rules, RBAC, or database schemas unless explicitly approved.
+
+The public demo ERP at `/demo-erp` posts visitor events to Module 4. Activity ingestion stores normalized events and does not calculate Module 5 intent points. Visitor enquiries resolve a Company by exact normalized website host; new companies are created with their required initial Contact, and Leads are created through the Module 3 service boundary. Sales Manager routing state is persisted separately, with notification records for pending requests and unassigned fallback.
 
 ## RBAC and data scoping
 
@@ -61,7 +63,7 @@ Scores are clamped to `0–100`: `0–39` is Low Intent, `40–69` Medium Intent
 
 `SCORE_COOLDOWN_MINUTES` defaults to `30`. A Module-5 implementation must define and test the exact renewal rule before release: repeat signals within the cooldown must not inflate the score, while eligible post-cooldown signals can be processed according to the documented rule. Deduplication must prevent a matching `companyId`, `sessionId`, `eventType`, and `visitedPage` event in the defined window from double-counting.
 
-The baseline defers the final refresh mechanism: either recalculate on writes/expiry events (active) or safely recompute on reads (lazy). Whichever is selected must keep company detail, lists, campaign targeting, and dashboard aggregates consistent.
+Module 4 infers a repeated visit when the same visitor starts a distinct session after a prior visit. At most one repeated-visit event is stored per visitor during `SCORE_COOLDOWN_MINUTES` (default `30`); a newly recorded repeated event starts a new cooldown window. Module 5 remains responsible for interpreting stored activities as scoring inputs, cooldown-based score eligibility, score refresh, and deduplication math. The final score-refresh mechanism remains deferred: either recalculate on writes/expiry events (active) or safely recompute on reads (lazy).
 
 ## AI boundary and fallback behavior
 
@@ -69,4 +71,4 @@ Each mapped AI feature sits behind a validated backend service. Core CRUD, RBAC,
 
 ## API-first delivery rules
 
-Build and independently verify backend endpoints before attaching React views. Validate ObjectIds, reject unauthorized mutations, handle missing records predictably, and generate dashboard values from MongoDB aggregations rather than hardcoded numbers. Module 1 and Module 2 API behavior has focused automated tests; broader module tests and formal API contracts remain future work.
+Build and independently verify backend endpoints before attaching React views. Validate ObjectIds, reject unauthorized mutations, handle missing records predictably, and generate dashboard values from MongoDB aggregations rather than hardcoded numbers. Modules 1–4 have focused automated API tests using in-memory MongoDB; live MongoDB and browser end-to-end checks remain unverified.

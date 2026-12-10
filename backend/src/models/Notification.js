@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const notificationSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  type: { type: String, enum: ['USER_DEACTIVATED', 'USER_DELETED', 'COMPANY_REVIEW_REQUESTED'], required: true },
+  type: { type: String, enum: ['USER_DEACTIVATED', 'USER_DELETED', 'COMPANY_REVIEW_REQUESTED', 'LEAD_ASSIGNMENT_REQUESTED', 'LEAD_ASSIGNMENT_UNASSIGNED'], required: true },
   title: { type: String, required: true },
   message: { type: String, required: true },
   entityType: { type: String, default: 'User' },

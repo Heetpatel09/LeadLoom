@@ -2,7 +2,7 @@
 
 ## Conventions
 
-This document records the MongoDB/Mongoose schema baseline. The `Users`, `Companies`, and `Notifications` models currently exist; the other collections remain planned. Implemented and future collections use `createdAt` and `updatedAt` timestamps unless a future approved schema states otherwise. References are MongoDB ObjectIds and must be validated by the API before use. Referenced records must be checked for existence and authorization, not merely valid identifier format. **Module 9 (Frontend and Web Design)** focuses on modifying frontend webpage layouts and introduces no new collections or schema changes unless explicitly approved.
+This document records the MongoDB/Mongoose schema baseline. The `Users`, `Companies`, `Contacts`, `Leads`, `Activities`, `LeadAssignmentRequests`, and `Notifications` models currently exist; Campaigns, CampaignAccounts, and Tasks remain planned. Implemented and future collections use `createdAt` and `updatedAt` timestamps unless a future approved schema states otherwise. References are MongoDB ObjectIds and must be validated by the API before use. Referenced records must be checked for existence and authorization, not merely valid identifier format. **Module 9 (Frontend and Web Design)** focuses on modifying frontend webpage layouts and introduces no new collections or schema changes unless explicitly approved.
 
 ## 1. `Users`
 
@@ -31,8 +31,9 @@ This document records the MongoDB/Mongoose schema baseline. The `Users`, `Compan
 
 ## 5. `Activities`
 
-- Fields: nullable `companyId` → `Companies`, `visitorId`, `sessionId` (required), `eventType` (the six documented activity types), `visitedPage` (required), `pointsAwarded` (default `0`), `isDuplicate` (default false), `metadata`, and `occurredAt` (default now).
-- Indexes: `{ companyId: 1, occurredAt: -1 }`; `{ sessionId: 1, eventType: 1, visitedPage: 1, occurredAt: -1 }`; and a future deduplication-supporting compound index including `companyId` when the exact rule is implemented.
+- Fields: nullable `companyId` → `Companies`, optional `visitorId`, `sessionId` (required), `eventType` (`Homepage Visit` | `Product Page Visit` | `Pricing Page Visit` | `Brochure Download` | `Contact Form Submission` | `Repeated Visit`), `visitedPage` (required), `timestamp` (default now), and optional `metadata`.
+- Indexes: `{ companyId: 1, timestamp: -1 }`, `{ sessionId: 1, eventType: 1, visitedPage: 1, timestamp: -1 }`, and `{ visitorId: 1, timestamp: -1 }`.
+- Activity ingestion does not award points or update Company intent fields; those responsibilities belong to Module 5. A repeated visit is inferred on a distinct session for a known visitor and limited to one repeated event per visitor per configured cooldown. Recording that event starts the next cooldown interval.
 
 ## 6. `Campaigns`
 
@@ -51,8 +52,14 @@ This document records the MongoDB/Mongoose schema baseline. The `Users`, `Compan
 
 ## 9. `Notifications`
 
-- Fields: `userId` → `Users` (required), `type` (HIGH_INTENT | LEAD_ASSIGNED | TASK_DUE_SOON | LEAD_STATUS_CHANGED | CAMPAIGN_TARGET_REACHED | USER_DEACTIVATED | USER_DELETED | COMPANY_REVIEW_REQUESTED), `title` (required), `message` (required), `entityType`, optional `entityId`, and `isRead` (default false).
+- Fields: `userId` → `Users` (required), `type` (HIGH_INTENT | LEAD_ASSIGNED | TASK_DUE_SOON | LEAD_STATUS_CHANGED | CAMPAIGN_TARGET_REACHED | USER_DEACTIVATED | USER_DELETED | COMPANY_REVIEW_REQUESTED | LEAD_ASSIGNMENT_REQUESTED | LEAD_ASSIGNMENT_UNASSIGNED), `title` (required), `message` (required), `entityType`, optional `entityId`, and `isRead` (default false).
 - Indexes: `{ userId: 1, isRead: 1, createdAt: -1 }`, `{ type: 1, createdAt: -1 }`.
+
+## 10. `LeadAssignmentRequests`
+
+- Fields: `companyId` → `Companies`, unique `leadId` → `Leads`, nullable `managerId` → `Users`, `attemptedManagerIds` → `Users`, `status` (Pending | Accepted | Unassigned), and nullable `resolvedAt`.
+- Indexes: unique `{ leadId: 1 }`, `{ managerId: 1, status: 1, createdAt: -1 }`, `{ companyId: 1, createdAt: -1 }`.
+- Routing requests are created for visitor-generated leads. Acceptance assigns the Company to the selected Sales Manager; rejection routes to another active manager. One active manager is auto-assigned; exhausted/no-manager requests remain unassigned and notify active Admins. The Lead `assignedTo` field remains reserved for Sales Representative assignment.
 
 ## Referential integrity and deletion workflow
 

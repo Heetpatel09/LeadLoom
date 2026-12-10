@@ -47,3 +47,17 @@
 **Decision:** Add **Module 9: Frontend and Web Design** to cover frontend webpage layout modifications across existing views, keeping backend business logic, RBAC, and database schemas unchanged unless a layout change explicitly requires a schema or API adjustment.  
 **Why:** Separates layout/page-structure changes from core domain logic while keeping token-conscious manual doc updates explicit.  
 **Consequence:** Layout updates must preserve backend-enforced RBAC/scoping and keep `#484747`, `#2D898B`, and `#DBEEFA` tokens and `Inter` / `tabular-nums` typography consistent.
+
+## ADR-008: Website enquiry company matching and manager routing
+
+**Status:** Accepted for Module 4.
+**Decision:** Match an existing Company only by exact normalized website host; if the visitor omits a website or no host matches, create a new Company with the required initial Contact. Preserve an existing active Sales Manager assignment. If no manager is assigned, auto-assign when exactly one active Sales Manager exists; otherwise issue a persisted manager decision request. On rejection, offer it to the next active manager; after exhaustion, retain an Unassigned routing request and notify active Admins.
+**Why:** Website host matching minimizes accidental company merges, and a distinct routing record avoids overloading the Lead `assignedTo` field, which represents Sales Representative ownership.
+**Consequence:** The Company is assigned only when an existing assignment is retained, the sole manager auto-assigns, or a request is accepted. `Lead.assignedTo` remains unchanged.
+
+## ADR-009: Repeated-visit cooldown behavior
+
+**Status:** Accepted for Module 4; scoring remains Module 5.
+**Decision:** A visitor returning in a distinct session after a previous tracked visit can generate one `Repeated Visit` event during each `SCORE_COOLDOWN_MINUTES` interval (default 30). A newly recorded repeated-visit event starts/resets the next interval.
+**Why:** It records return behavior while limiting repeated signals inside the cooldown.
+**Consequence:** Activity ingestion stores events only; it does not calculate intent points or mutate Company scores.

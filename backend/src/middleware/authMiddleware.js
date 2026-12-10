@@ -17,6 +17,11 @@ export const protect = asyncHandler(async (req, res, next) => {
   next();
 });
 
+export const optionalProtect = asyncHandler(async (req, res, next) => {
+  if (!req.headers.authorization) return next();
+  return protect(req, res, next);
+});
+
 export const authorize = (...roles) => (req, res, next) => {
   if (!roles.includes(req.user.role)) return next(new AppError('You are not authorized for this action', 403));
   next();

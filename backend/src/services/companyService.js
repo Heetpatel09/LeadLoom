@@ -78,6 +78,37 @@ export const createCompany = async (actor, payload) => {
   return company;
 };
 
+export const createCompanyForVisitor = async (payload, contactPayload) => {
+  const clean = cleanCompanyPayload(payload);
+  if (!String(clean.name || '').trim() || !String(clean.industry || '').trim() || !String(clean.location || '').trim()) {
+    throw new AppError('Company name, industry, and location are required', 400);
+  }
+  if (!contactPayload || !String(contactPayload.firstName || '').trim() || !String(contactPayload.lastName || '').trim() || !String(contactPayload.email || '').trim()) {
+    throw new AppError('Contact firstName, lastName, and email are required', 400);
+  }
+  clean.assignedManager = null;
+  clean.assignedTo = null;
+  let company;
+  try {
+    company = await Company.create(clean);
+    const contact = await Contact.create({
+      firstName: contactPayload.firstName,
+      lastName: contactPayload.lastName,
+      email: contactPayload.email,
+      phone: contactPayload.phone || null,
+      designation: contactPayload.designation || null,
+      companyId: company._id
+    });
+    return { company, contact };
+  } catch (error) {
+    if (company?._id) {
+      await Contact.deleteMany({ companyId: company._id });
+      await Company.deleteOne({ _id: company._id });
+    }
+    throw error;
+  }
+};
+
 const roleQuery = (actor, query) => {
   if (actor.role === 'Sales Representative') {
     return { assignedTo: actor._id, isArchived: false };
