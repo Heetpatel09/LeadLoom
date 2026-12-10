@@ -20,13 +20,13 @@ This document records the MongoDB/Mongoose schema baseline. The `Users`, `Compan
 
 ## 3. `Contacts`
 
-- Fields: `firstName` and `lastName` (required), `email` (required), `phone`, `designation`, and `companyId` → `Companies` (required).
+- Fields: `firstName` and `lastName` (required), `email` (required and normalized), `phone`, `designation`, and `companyId` → `Companies` (required).
 - Indexes: `{ companyId: 1 }`, `{ email: 1 }`, `{ firstName: 1, lastName: 1 }`. A future uniqueness rule for email must account for the business's desired company scope.
 
 ## 4. `Leads`
 
 - Fields: `title` (required), `companyId` → `Companies` (required), optional `contactId` → `Contacts`, `assignedTo` → `Users`, `stage` (New | Contacted | Qualified | Proposal | Negotiation | Converted | Lost), `estimatedValue`, `followUpDate`, notes `{ text, createdBy → Users, createdAt }`, and `convertedAt`.
-- Approval fields: `approvalStatus` (Pending | Approved | Rejected), nullable `approvedBy` → `Users`, and nullable `approvedAt`. Sales-Representative-created leads begin Pending; approval/rejection writes the actor and timestamp.
+- Approval fields: `approvalStatus` (Pending | Approved), nullable `approvedBy` → `Users`, and nullable `approvedAt`. Sales-Representative-created leads begin Pending. Rejection deletes/discards the pending record; approval writes the actor and timestamp.
 - Indexes: `{ companyId: 1 }`, `{ assignedTo: 1, stage: 1 }`, `{ stage: 1, createdAt: -1 }`, `{ approvalStatus: 1, createdAt: -1 }`.
 
 ## 5. `Activities`

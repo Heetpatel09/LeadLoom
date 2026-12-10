@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Company from '../models/Company.js';
 import User from '../models/User.js';
+import Contact from '../models/Contact.js';
 import AppError from '../utils/AppError.js';
 import { notifyAdminsCompanyReview } from './notificationService.js';
 
@@ -37,6 +38,10 @@ const cleanCompanyPayload = (payload) => {
 
 export const createCompany = async (actor, payload) => {
   if (!['Admin', 'Sales Manager'].includes(actor.role)) throw new AppError('You are not authorized to create companies', 403);
+  const initialContact = payload.initialContact;
+  if (!initialContact || !String(initialContact.firstName || '').trim() || !String(initialContact.lastName || '').trim() || !String(initialContact.email || '').trim()) {
+    throw new AppError('An initial contact with firstName, lastName, and email is required', 400);
+  }
   const clean = cleanCompanyPayload(payload);
   if (!String(clean.name || '').trim()) throw new AppError('Company name is required', 400);
   if (!String(clean.industry || '').trim()) throw new AppError('Industry is required', 400);
@@ -52,8 +57,24 @@ export const createCompany = async (actor, payload) => {
     clean.assignedManager = actor._id;
     clean.assignedTo = await assertValidRepresentative(clean.assignedTo, actor._id);
   }
-  const company = await Company.create(clean);
-  if (actor.role === 'Sales Manager') await notifyAdminsCompanyReview(company);
+  let company;
+  let contact;
+  try {
+    company = await Company.create(clean);
+    contact = await Contact.create({
+      firstName: initialContact.firstName,
+      lastName: initialContact.lastName,
+      email: initialContact.email,
+      phone: initialContact.phone || null,
+      designation: initialContact.designation || null,
+      companyId: company._id
+    });
+    if (actor.role === 'Sales Manager') await notifyAdminsCompanyReview(company);
+  } catch (error) {
+    if (contact?._id) await Contact.deleteOne({ _id: contact._id });
+    if (company?._id) await Company.deleteOne({ _id: company._id });
+    throw error;
+  }
   return company;
 };
 

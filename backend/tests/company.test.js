@@ -6,6 +6,7 @@ import app from '../src/app.js';
 import User from '../src/models/User.js';
 import Company from '../src/models/Company.js';
 import Notification from '../src/models/Notification.js';
+import Contact from '../src/models/Contact.js';
 
 let mongo;
 let adminToken;
@@ -43,13 +44,20 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  await Contact.deleteMany({});
   await Company.deleteMany({});
   await Notification.deleteMany({});
 });
 
 describe('company management', () => {
   it('lets Admin assign a manager and automatically assigns manager-created companies to their manager', async () => {
-    const payload = { name: 'Diamond House', industry: 'Jewellery', location: 'Mumbai', assignedManager: manager._id };
+    const payload = {
+      name: 'Diamond House',
+      industry: 'Jewellery',
+      location: 'Mumbai',
+      assignedManager: manager._id,
+      initialContact: { firstName: 'Asha', lastName: 'Patel', email: 'asha@diamond.example' }
+    };
     const adminCreate = await request(app).post('/api/companies').set('Authorization', `Bearer ${adminToken}`).send(payload);
     expect(adminCreate.status).toBe(201);
     expect(adminCreate.body.company.assignedManager.toString()).toBe(manager._id.toString());

@@ -2,7 +2,9 @@
 
 LeadLoom is a planned B2B sales and marketing intelligence platform for a jewellery ERP provider. It follows the MarketPulse specification and is intended to use MongoDB, Express.js, React.js, Node.js, and Socket.IO.
 
-**Current status:** Module 1 authentication, user management, and RBAC are implemented. Module 2 company and account management includes two-tier assignment, workload-count options, persisted Admin review notifications for Sales Manager-created companies, and React list/detail controls. Backend API tests run against an isolated in-memory MongoDB; a real MongoDB instance and browser end-to-end flows have not been verified in this environment. Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) has been added to the plan.
+**Current status:** Modules 1–3 are implemented. Module 1 provides authentication, user management, and RBAC. Module 2 provides company/account management, two-tier assignment, persisted Admin review notifications, and React list/detail controls. Module 3 provides contacts, leads, mandatory initial company contacts, inline company creation, pending representative lead approval/rejection, and role-scoped React views. Backend API tests run against an isolated in-memory MongoDB; a real MongoDB instance and browser end-to-end flows have not been verified in this environment. Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) is planned across existing views.
+
+**Task 03 verification (10 December 2026):** `npm test` passed 3 suites / 24 tests. `npm run build` passed and generated the Vite frontend build. No live MongoDB or browser end-to-end verification was performed.
 
 ## Scope & Build Approach
 - **Full Feature Target:** All 8 core modules plus all 5 Section 12 AI capabilities and **Module 9 (Frontend and Web Design)** are planned for inclusion, with core modules built first, Section 12 AI features handled according to project decisions, and Module 9 covering frontend webpage layout modifications without altering backend business logic or database schemas unless explicitly needed.
@@ -42,4 +44,5 @@ docs/
   tasks/task-00-project-structure-and-docs.md
   tasks/task-01-authentication-users-rbac.md
   tasks/task-02-company-account-management.md
+  tasks/task-03-contact-lead-management.md
   tasks/task-09-frontend-web-design.md

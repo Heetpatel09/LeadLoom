@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-This is the Task-00 architecture baseline for LeadLoom, using the MarketPulse specification. Module 1 authentication, user management, RBAC, and its React views and Module 2 company/account management have since been implemented; Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) has been added to the plan, while the remaining modules, real-time service, and AI integrations remain planned.
+This is the Task-00 architecture baseline for LeadLoom, using the MarketPulse specification. Modules 1–3 (authentication/users/RBAC, companies/accounts, and contacts/leads) have been implemented; Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) is planned across existing views, while the remaining modules, real-time service, and AI integrations remain planned.
 
 ## System shape
 
