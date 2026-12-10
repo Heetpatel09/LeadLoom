@@ -9,6 +9,8 @@ import activityRoutes from './routes/activityRoutes.js';
 import leadAssignmentRoutes from './routes/leadAssignmentRoutes.js';
 import campaignRoutes from './routes/campaignRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
+import taskRoutes from './routes/taskRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 import { errorHandler, notFound } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -24,6 +26,8 @@ app.use('/api/activities', activityRoutes);
 app.use('/api/lead-assignment-requests', leadAssignmentRoutes);
 app.use('/api/campaigns', campaignRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/tasks', taskRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use(notFound);
 app.use(errorHandler);
 export default app;

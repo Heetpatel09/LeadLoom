@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 
@@ -8,6 +9,8 @@ const emptyNewCompany = { name:'', website:'', industry:'', location:'', employe
 
 export default function LeadsPage() {
   const { session, user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const focusedLeadId = searchParams.get('focus');
   const [tab, setTab] = useState('active');
   const [leads, setLeads] = useState([]);
   const [companies, setCompanies] = useState([]);
@@ -35,6 +38,12 @@ export default function LeadsPage() {
   };
 
   useEffect(() => { load().catch((err) => setError(err.message)); }, [tab, filters, session.token]);
+  useEffect(() => {
+    if (!focusedLeadId) return;
+    api(`/leads/${focusedLeadId}`, { token: session.token })
+      .then((data) => setSelected(data.lead))
+      .catch((err) => setError(err.message));
+  }, [focusedLeadId, session.token]);
   useEffect(() => {
     api('/companies?limit=100',{token:session.token}).then((data)=>setCompanies(data.companies)).catch((err)=>setError(err.message));
   },[session.token]);

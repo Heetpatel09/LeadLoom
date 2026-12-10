@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-This architecture record tracks LeadLoom against the MarketPulse specification. Modules 1–7 (authentication/users/RBAC, companies/accounts, contacts/leads, website activity/visitor tracking, deterministic intent scoring, deterministic marketing campaigns, and deterministic analytics) have been implemented; Module 8, Section 12 AI integrations, and Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) remain planned.
+This architecture record tracks LeadLoom against the MarketPulse specification. Deterministic Modules 1–8 (authentication/users/RBAC, companies/accounts, contacts/leads, website activity/visitor tracking, intent scoring, marketing campaigns, analytics, and tasks/notifications) are implemented. Section 12 AI integrations remain deferred, and Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) remains planned.
 
 ## System shape
 
@@ -11,7 +11,7 @@ The planned system has four independently deployable concerns:
 1. **React client and demo ERP website** — authenticated workspace views plus public/demo pages that submit website activity through an API.
 2. **Express API** — authentication, authorization, deterministic domain rules, CRUD endpoints, aggregation endpoints, and input validation.
 3. **MongoDB** — the ten persisted collections described in [database-design.md](database-design.md).
-4. **Socket.IO notification channel** — a future delivery mechanism for persisted notifications; it must never be the only record of an important event.
+4. **Socket.IO notification channel** — authenticated real-time delivery for persisted notifications; MongoDB remains the source of truth and Socket.IO is never the only record of an important event.
 
 Secrets and database connectivity remain server-side. The client consumes API responses and must not calculate authoritative scores, RBAC decisions, or dashboard metrics.
 
@@ -26,7 +26,7 @@ Secrets and database connectivity remain server-side. The client consumes API re
 | 5. Buying Intent Scoring | scoring, cooldown, deduplication, score timeline | consumes persisted eligible activities on explicit session finalization | 12.4 Advanced Intent Scoring (deferred) |
 | 6. Marketing Campaigns | campaigns, audience selection, campaign accounts, deterministic performance metrics | uses the Company service boundary for active-company matching and role-scoped company visibility; does not own company records | 12.5 AI Campaign Generator (deferred) |
 | 7. Analytics Dashboard | server-side KPI/chart aggregations | read-only, role-scoped aggregation over domain collections | 12.1 AI-Powered Account Summary (deferred) |
-| 8. Tasks & Notifications | tasks, persisted notifications, future socket delivery | subscribes to domain events through explicit services | None specified |
+| 8. Tasks & Notifications | scoped tasks, persisted notifications, reminder checks, socket delivery | subscribes to domain events through explicit notification service calls | None specified |
 | 9. Frontend and Web Design | frontend webpage layout structure and visual layout | consumes existing API contracts and backend-enforced permissions | None specified |
 
 Modules may reference stable identifiers owned by another module, but may not duplicate another module's rules or mutate its records indirectly. Cross-module effects (for example, a lead assignment notification) should pass through a narrow service/event boundary. Module 9 modifies frontend webpage layouts over existing/planned views and must not alter backend business rules, RBAC, or database schemas unless explicitly approved.
@@ -73,10 +73,18 @@ Module 6 owns `/api/campaigns`, `Campaign`, and `CampaignAccount`. Admins and Ma
 
 Campaign KPIs are computed from persisted CampaignAccount and Contact records. `enquiriesCount` and `convertedLeadsCount` are explicit campaign-attributed counters because Lead records have no campaign reference; conversion rate is converted leads divided by enquiries, and is zero when enquiries are zero. Section 12.5 AI Campaign Generator remains deferred until the deterministic core is verified and all eight core modules are complete.
 
+## Task management and notification delivery
+
+`/api/tasks` and `/api/notifications` are protected APIs. Admins may manage and assign tasks to any active user. Sales Managers are limited to themselves and their direct-report Sales Representatives; Sales Representatives may create self-assigned tasks and change only status on their tasks; Marketing Managers may manage only their own self-assigned tasks. Task-company and task-lead references are validated through their owning services, including archive and actor scope checks, and a supplied lead must belong to a supplied company.
+
+Tasks store `Pending`, `In Progress`, `Completed`, or `Overdue`. Incomplete tasks whose due date is in the past transition to `Overdue`; an internal prior-status field lets a task return to `Pending` or `In Progress` if its date is extended. Completing a task records `completedAt`. Incomplete tasks due from now through the next 48 hours receive one `TASK_DUE_SOON` notification, tracked by `dueSoonNotifiedAt`. A startup sweep and an unreferenced 15-minute server interval cover existing tasks; automated tests do not start the server timer.
+
+The notification service persists each notification before emitting `notification:new` to the recipient's `user:<userId>` room. Socket connections validate the existing JWT and active User record before joining a room. Existing lifecycle, company-review, and lead-routing notification types remain supported. Domain triggers notify the assigned company owner at the high-intent threshold, new lead assignees, the lead owner on stage changes, and the campaign creator when enquiry counts first cross the configured goal. If an unassigned high-intent company has no owner, active Admins are notified. Notification list and read operations are always scoped to the authenticated user.
+
 ## AI boundary and fallback behavior
 
 Each mapped AI feature sits behind a validated backend service. Core CRUD, RBAC, scoring, deduplication, aggregation, and notification persistence must continue if an LLM is unavailable, invalid, slow, or returns unusable output. AI output must be schema-validated, attributed as generated, and never bypass authorization or directly write authoritative records without deterministic validation and user-approved workflow.
 
 ## API-first delivery rules
 
-Build and independently verify backend endpoints before attaching React views. Validate ObjectIds, reject unauthorized mutations, handle missing records predictably, and generate dashboard values from MongoDB aggregations rather than hardcoded numbers. Modules 1–7 have focused automated API tests using in-memory MongoDB; live MongoDB and browser end-to-end checks remain unverified.
+Build and independently verify backend endpoints before attaching React views. Validate ObjectIds, reject unauthorized mutations, handle missing records predictably, and generate dashboard values from MongoDB aggregations rather than hardcoded numbers. Modules 1–8 have focused automated API tests using in-memory MongoDB; live MongoDB and browser end-to-end checks remain unverified.

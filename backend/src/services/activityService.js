@@ -1,7 +1,6 @@
 import mongoose from 'mongoose';
 import Activity, { ACTIVITY_TYPES } from '../models/Activity.js';
 import LeadAssignmentRequest from '../models/LeadAssignmentRequest.js';
-import Notification from '../models/Notification.js';
 import Company from '../models/Company.js';
 import Contact from '../models/Contact.js';
 import Lead from '../models/Lead.js';
@@ -10,6 +9,7 @@ import AppError from '../utils/AppError.js';
 import { createCompanyForVisitor } from './companyService.js';
 import { resolveVisitorContact } from './contactService.js';
 import { createVisitorLead } from './leadService.js';
+import { createNotification, createNotifications, deleteNotifications, markNotificationsRead } from './notificationService.js';
 
 const isObjectId = (value) => mongoose.isValidObjectId(value);
 const equalsId = (left, right) => left?.toString() === right?.toString();
@@ -221,7 +221,7 @@ const findCompanyByWebsiteHost = async (websiteHost) => {
   return Company.findOne(website).select('_id name website industry location assignedManager isArchived');
 };
 
-const notifyAssignmentManager = async (managerId, request) => Notification.create({
+const notifyAssignmentManager = async (managerId, request) => createNotification({
   userId: managerId,
   type: 'LEAD_ASSIGNMENT_REQUESTED',
   title: 'New lead assignment request',
@@ -233,7 +233,7 @@ const notifyAssignmentManager = async (managerId, request) => Notification.creat
 const notifyAdminsUnassigned = async (request) => {
   const admins = await User.find({ role: 'Admin', isActive: true }).select('_id');
   if (!admins.length) return [];
-  return Notification.insertMany(admins.map(({ _id }) => ({
+  return createNotifications(admins.map(({ _id }) => ({
     userId: _id,
     type: 'LEAD_ASSIGNMENT_UNASSIGNED',
     title: 'Website lead needs assignment',
@@ -388,7 +388,7 @@ export const submitContactForm = async (actor, payload) => {
   } catch (error) {
     if (activityResult.activity?._id) await Activity.deleteOne({ _id: activityResult.activity._id });
     if (assignmentRequest?._id) {
-      await Notification.deleteMany({ entityType: 'LeadAssignmentRequest', entityId: assignmentRequest._id });
+      await deleteNotifications({ entityType: 'LeadAssignmentRequest', entityId: assignmentRequest._id });
       await LeadAssignmentRequest.deleteOne({ _id: assignmentRequest._id });
     }
     if (lead?._id) await Lead.deleteOne({ _id: lead._id });
@@ -463,7 +463,7 @@ export const acceptLeadAssignment = async (actor, id) => {
     );
     throw error;
   }
-  await Notification.updateMany({ entityType: 'LeadAssignmentRequest', entityId: request._id }, { $set: { isRead: true } });
+  await markNotificationsRead({ entityType: 'LeadAssignmentRequest', entityId: request._id });
   return acceptedRequest;
 };
 
@@ -489,11 +489,11 @@ export const rejectLeadAssignment = async (actor, id) => {
       );
       throw error;
     }
-    await Notification.updateMany({
+    await markNotificationsRead({
       entityType: 'LeadAssignmentRequest',
       entityId: request._id,
       userId: previousManagerId
-    }, { $set: { isRead: true } });
+    });
     return updatedRequest;
   }
   const adminNotifications = await notifyAdminsUnassigned(request);
@@ -503,13 +503,13 @@ export const rejectLeadAssignment = async (actor, id) => {
     { new: true }
   );
   if (!unassignedRequest) {
-    if (adminNotifications.length) await Notification.deleteMany({ _id: { $in: adminNotifications.map(({ _id }) => _id) } });
+    if (adminNotifications.length) await deleteNotifications({ _id: { $in: adminNotifications.map(({ _id }) => _id) } });
     throw new AppError('Assignment request is no longer pending', 409);
   }
-  await Notification.updateMany({
+  await markNotificationsRead({
     entityType: 'LeadAssignmentRequest',
     entityId: request._id,
     userId: previousManagerId
-  }, { $set: { isRead: true } });
+  });
   return unassignedRequest;
 };

@@ -1,8 +1,10 @@
 import mongoose from 'mongoose';
 import Activity, { ACTIVITY_TYPES } from '../models/Activity.js';
 import Company from '../models/Company.js';
+import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
 import { getCompany } from './companyService.js';
+import { createNotification, createNotifications } from './notificationService.js';
 
 export const ACTIVITY_POINT_WEIGHTS = Object.freeze({
   'Homepage Visit': 5,
@@ -148,6 +150,29 @@ const applySessionScore = async (companyId, sessionId, activities) => {
           update: { $set: { scoredPoints: points, scoreCycleStartedAt: cycleStartedAt } }
         }
       })));
+      if ((company.intentScore || 0) < 70 && result.score >= 70) {
+        const recipientId = company.assignedTo || company.assignedManager;
+        if (recipientId) {
+          await createNotification({
+            userId: recipientId,
+            type: 'HIGH_INTENT',
+            title: 'High-intent company identified',
+            message: `${company.name} reached a high-intent score of ${result.score}.`,
+            entityType: 'Company',
+            entityId: company._id
+          });
+        } else {
+          const admins = await User.find({ role: 'Admin', isActive: true }).select('_id');
+          await createNotifications(admins.map(({ _id }) => ({
+            userId: _id,
+            type: 'HIGH_INTENT',
+            title: 'High-intent company identified',
+            message: `${company.name} reached a high-intent score of ${result.score}.`,
+            entityType: 'Company',
+            entityId: company._id
+          })));
+        }
+      }
       return {
         companyId,
         applied: true,

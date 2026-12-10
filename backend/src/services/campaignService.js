@@ -3,10 +3,12 @@ import Campaign, { CAMPAIGN_STATUSES } from '../models/Campaign.js';
 import CampaignAccount from '../models/CampaignAccount.js';
 import Contact from '../models/Contact.js';
 import AppError from '../utils/AppError.js';
+import Notification from '../models/Notification.js';
 import {
   findCampaignAudienceCompanies,
   findEligibleCampaignCompanyIds
 } from './companyService.js';
+import { createNotification } from './notificationService.js';
 
 const WRITABLE_FIELDS = [
   'name',
@@ -322,10 +324,38 @@ export const updateCampaignAccountMetrics = async (actor, campaignId, companyId,
   }
   const account = await CampaignAccount.findOne({ campaignId: campaign._id, companyId });
   if (!account) throw new AppError('Campaign account not found', 404);
+  const [previousTotals] = await CampaignAccount.aggregate([
+    { $match: { campaignId: campaign._id } },
+    { $group: { _id: null, enquiriesCount: { $sum: '$enquiriesCount' } } }
+  ]);
+  const previousEnquiries = previousTotals?.enquiriesCount || 0;
   account.set(updates);
   if (account.convertedLeadsCount > account.enquiriesCount) {
     throw new AppError('convertedLeadsCount cannot exceed enquiriesCount', 400);
   }
   await account.save();
+  const [currentTotals] = await CampaignAccount.aggregate([
+    { $match: { campaignId: campaign._id } },
+    { $group: { _id: null, enquiriesCount: { $sum: '$enquiriesCount' } } }
+  ]);
+  const currentEnquiries = currentTotals?.enquiriesCount || 0;
+  if (previousEnquiries < campaign.targetEnquiryGoal && currentEnquiries >= campaign.targetEnquiryGoal) {
+    const alreadyNotified = await Notification.exists({
+      userId: campaign.createdBy,
+      type: 'CAMPAIGN_TARGET_REACHED',
+      entityType: 'Campaign',
+      entityId: campaign._id
+    });
+    if (!alreadyNotified) {
+      await createNotification({
+        userId: campaign.createdBy,
+        type: 'CAMPAIGN_TARGET_REACHED',
+        title: 'Campaign enquiry goal reached',
+        message: `"${campaign.name}" reached its target of ${campaign.targetEnquiryGoal} enquiries.`,
+        entityType: 'Campaign',
+        entityId: campaign._id
+      });
+    }
+  }
   return account;
 };

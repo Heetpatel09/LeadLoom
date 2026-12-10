@@ -53,13 +53,18 @@ This document records the MongoDB/Mongoose schema baseline. The `Users`, `Compan
 
 ## 8. `Tasks`
 
-- Fields: `title` (required), `description`, `assignedTo` → `Users` (required), `createdBy` → `Users` (required), optional `companyId` → `Companies`, optional `leadId` → `Leads`, `dueDate` (required), `status` (Pending | In Progress | Completed | Overdue), and `completedAt`.
+- Fields: `title` (required, trimmed), optional trimmed `description`, `assignedTo` → `Users` (required), `createdBy` → `Users` (required), nullable `companyId` → `Companies`, nullable `leadId` → `Leads`, `dueDate` (required), `status` (Pending | In Progress | Completed | Overdue, default Pending), nullable `completedAt`, and nullable `dueSoonNotifiedAt`.
+- Internal lifecycle field: `statusBeforeOverdue` (Pending | In Progress, excluded from default selection) preserves the incomplete status when an overdue task's due date is extended into the future.
+- Uses timestamps.
 - Indexes: `{ assignedTo: 1, status: 1, dueDate: 1 }`, `{ companyId: 1 }`, `{ leadId: 1 }`.
+- Authorization is enforced by Task services: Admins can assign to any active user; Sales Managers can assign to themselves or active direct-report Sales Representatives; Sales Representatives and Marketing Managers are self-only. Sales Representatives can update task status only. Referenced companies and leads must be accessible to the actor; a lead and company supplied together must refer to the same company.
+- Incomplete tasks with a past due date transition to Overdue and restore their prior Pending/In Progress state when extended into the future. Completion records `completedAt`. A due-soon notification is emitted once per task when its due date is between now and 48 hours ahead.
 
 ## 9. `Notifications`
 
 - Fields: `userId` → `Users` (required), `type` (HIGH_INTENT | LEAD_ASSIGNED | TASK_DUE_SOON | LEAD_STATUS_CHANGED | CAMPAIGN_TARGET_REACHED | USER_DEACTIVATED | USER_DELETED | COMPANY_REVIEW_REQUESTED | LEAD_ASSIGNMENT_REQUESTED | LEAD_ASSIGNMENT_UNASSIGNED), `title` (required), `message` (required), `entityType`, optional `entityId`, and `isRead` (default false).
 - Indexes: `{ userId: 1, isRead: 1, createdAt: -1 }`, `{ type: 1, createdAt: -1 }`.
+- All notifications are persisted before `notification:new` is emitted to the authenticated recipient's private Socket.IO room. Notification list/read APIs scope queries to `userId` from the authenticated request.
 
 ## 10. `LeadAssignmentRequests`
 

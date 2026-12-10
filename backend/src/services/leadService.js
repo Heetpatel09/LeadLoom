@@ -5,6 +5,7 @@ import Company from '../models/Company.js';
 import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
 import { createCompany } from './companyService.js';
+import { createNotification } from './notificationService.js';
 
 const isObjectId = (value) => mongoose.isValidObjectId(value);
 const equalsId = (left, right) => left?.toString() === right?.toString();
@@ -131,8 +132,9 @@ export const createLead = async (actor, payload) => {
   }
 
   const approvalStatus = actor.role === 'Sales Representative' ? 'Pending' : 'Approved';
+  let createdLead;
   try {
-    return await Lead.create({
+    createdLead = await Lead.create({
       title: payload.title,
       companyId: company._id,
       contactId,
@@ -145,7 +147,19 @@ export const createLead = async (actor, payload) => {
       approvedBy: approvalStatus === 'Approved' ? (actor.role === 'Admin' ? actor._id : null) : null,
       approvedAt: approvalStatus === 'Approved' ? new Date() : null
     });
+    if (assignedTo) {
+      await createNotification({
+        userId: assignedTo,
+        type: 'LEAD_ASSIGNED',
+        title: 'Lead assigned',
+        message: `"${createdLead.title}" was assigned to you.`,
+        entityType: 'Lead',
+        entityId: createdLead._id
+      });
+    }
+    return createdLead;
   } catch (error) {
+    if (createdLead?._id) await Lead.deleteOne({ _id: createdLead._id });
     if (createdInlineCompany) {
       await Contact.deleteMany({ companyId: inlineCompanyId });
       await Company.deleteOne({ _id: inlineCompanyId });
@@ -169,10 +183,15 @@ export const createVisitorLead = async ({ companyId, contactId, title, notes }) 
 
 export const getLead = async (actor, id) => {
   if (!isObjectId(id)) throw new AppError('Invalid lead identifier', 400);
-  const lead = await Lead.findById(id).populate('companyId', 'name industry location isArchived assignedManager').populate('contactId', 'firstName lastName email').populate('assignedTo', 'name email role').populate('approvedBy', 'name role');
+  const lead = await Lead.findById(id);
   if (!lead) throw new AppError('Lead not found', 404);
   await assertLeadAccess(actor, lead);
-  return lead;
+  return lead.populate([
+    { path: 'companyId', select: 'name industry location isArchived assignedManager' },
+    { path: 'contactId', select: 'firstName lastName email' },
+    { path: 'assignedTo', select: 'name email role' },
+    { path: 'approvedBy', select: 'name role' }
+  ]);
 };
 
 export const updateLead = async (actor, id, payload) => {
@@ -182,6 +201,8 @@ export const updateLead = async (actor, id, payload) => {
   if (!lead) throw new AppError('Lead not found', 404);
   await assertLeadAccess(actor, lead);
   if (lead.approvalStatus === 'Pending') throw new AppError('Pending leads must be approved before stage progression or updates', 400);
+  const previousStage = lead.stage;
+  const previousAssignee = lead.assignedTo?.toString() || null;
 
   if (Object.hasOwn(payload, 'title') && !String(payload.title).trim()) throw new AppError('Lead title is required', 400);
   if (Object.hasOwn(payload, 'stage') && !LEAD_STAGES.includes(payload.stage)) throw new AppError('Invalid lead stage', 400);
@@ -215,6 +236,27 @@ export const updateLead = async (actor, id, payload) => {
     lead.convertedAt = payload.stage === 'Converted' ? (lead.convertedAt || new Date()) : null;
   }
   await lead.save();
+  if (lead.assignedTo && previousAssignee !== lead.assignedTo.toString()) {
+    await createNotification({
+      userId: lead.assignedTo,
+      type: 'LEAD_ASSIGNED',
+      title: 'Lead assigned',
+      message: `"${lead.title}" was assigned to you.`,
+      entityType: 'Lead',
+      entityId: lead._id
+    });
+  }
+  if (lead.stage !== previousStage) {
+    const company = await Company.findById(lead.companyId).select('assignedManager');
+    await createNotification({
+      userId: lead.assignedTo || company?.assignedManager || actor._id,
+      type: 'LEAD_STATUS_CHANGED',
+      title: 'Lead status changed',
+      message: `"${lead.title}" moved to ${lead.stage}.`,
+      entityType: 'Lead',
+      entityId: lead._id
+    });
+  }
   return lead.populate([
     { path: 'companyId', select: 'name industry location isArchived' },
     { path: 'contactId', select: 'firstName lastName email' },

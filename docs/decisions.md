@@ -24,9 +24,9 @@
 ## ADR-004: Persist notifications before real-time delivery
 
 **Status:** Accepted.  
-**Decision:** Notifications are durable MongoDB records; Socket.IO is a later delivery enhancement.  
+**Decision:** Notifications are durable MongoDB records and are persisted before delivery over authenticated Socket.IO user rooms.
 **Why:** A disconnected user must still see important events.  
-**Consequence:** Socket messages are not the source of truth.
+**Consequence:** Socket messages are not the source of truth. If Socket.IO is not initialized (for example, in API tests), notification persistence remains available and emission safely no-ops.
 
 ## ADR-005: Apply intent score on session finalization
 
@@ -70,3 +70,10 @@
 **Decision:** Campaign audience matching uses the Company service boundary and includes only non-archived companies within the actor's permitted ownership scope. Campaign-account additions are idempotent under the unique `{ campaignId, companyId }` index. Campaign-attributed enquiries and conversions use explicit CampaignAccount counters; the campaign conversion rate is `convertedLeadsCount / enquiriesCount * 100`, or zero when no enquiries exist.
 **Why:** The Campaign module must not duplicate Company archival/ownership rules, and existing Lead documents do not identify their originating campaign. Inferring attribution from all leads belonging to targeted companies would overstate campaign outcomes.
 **Consequence:** Marketing Managers and Admins own campaign writes and audience mutations. Sales Managers and Sales Representatives receive read-only data scoped to their active, non-archived companies. Section 12.5 AI Campaign Generator remains deferred until deterministic core verification and completion of the eight core modules.
+
+## ADR-011: Keep task status deterministic and reminders idempotent
+
+**Status:** Accepted and implemented for Module 8.
+**Decision:** Persist task lifecycle state in MongoDB, transition incomplete past-due tasks to `Overdue`, and preserve their previous `Pending` or `In Progress` state so extending the due date restores it. A task may generate one `TASK_DUE_SOON` notification when due within 48 hours; `dueSoonNotifiedAt` is the atomic deduplication marker.
+**Why:** Task status and reminders must be consistent across API requests, scheduled checks, and disconnected clients.
+**Consequence:** The server performs a startup sweep and an unreferenced periodic sweep. Notification records are the durable source of truth, and Socket.IO is only the online delivery path. Section 12 AI capabilities remain deferred.
