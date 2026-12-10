@@ -7,6 +7,7 @@ import contactRoutes from './routes/contactRoutes.js';
 import leadRoutes from './routes/leadRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
 import leadAssignmentRoutes from './routes/leadAssignmentRoutes.js';
+import campaignRoutes from './routes/campaignRoutes.js';
 import { errorHandler, notFound } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -20,6 +21,7 @@ app.use('/api/contacts', contactRoutes);
 app.use('/api/leads', leadRoutes);
 app.use('/api/activities', activityRoutes);
 app.use('/api/lead-assignment-requests', leadAssignmentRoutes);
+app.use('/api/campaigns', campaignRoutes);
 app.use(notFound);
 app.use(errorHandler);
 export default app;

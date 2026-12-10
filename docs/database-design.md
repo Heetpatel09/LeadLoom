@@ -2,7 +2,7 @@
 
 ## Conventions
 
-This document records the MongoDB/Mongoose schema baseline. The `Users`, `Companies`, `Contacts`, `Leads`, `Activities`, `LeadAssignmentRequests`, and `Notifications` models currently exist; Campaigns, CampaignAccounts, and Tasks remain planned. Implemented and future collections use `createdAt` and `updatedAt` timestamps unless a future approved schema states otherwise. References are MongoDB ObjectIds and must be validated by the API before use. Referenced records must be checked for existence and authorization, not merely valid identifier format. **Module 9 (Frontend and Web Design)** focuses on modifying frontend webpage layouts and introduces no new collections or schema changes unless explicitly approved.
+This document records the MongoDB/Mongoose schema baseline. The `Users`, `Companies`, `Contacts`, `Leads`, `Activities`, `LeadAssignmentRequests`, `Notifications`, `Campaigns`, and `CampaignAccounts` models currently exist; Tasks remain planned. Implemented and future collections use `createdAt` and `updatedAt` timestamps unless a future approved schema states otherwise. References are MongoDB ObjectIds and must be validated by the API before use. Referenced records must be checked for existence and authorization, not merely valid identifier format. **Module 9 (Frontend and Web Design)** focuses on modifying frontend webpage layouts and introduces no new collections or schema changes unless explicitly approved.
 
 ## 1. `Users`
 
@@ -37,13 +37,19 @@ This document records the MongoDB/Mongoose schema baseline. The `Users`, `Compan
 
 ## 6. `Campaigns`
 
-- Fields: `name` (required), `description`, targeting fields (`targetIndustry`, `targetLocation`, `targetCompanySizes`, `minimumIntentScore`), `startDate`, `endDate`, `status` (Draft | Active | Completed), `targetEnquiryGoal`, `createdBy` → `Users` (required), and `isArchived`.
+- Fields: `name` (required, trimmed), `description` (trimmed), `targetIndustry` and `targetLocation` (trimmed), `targetCompanySizes` (Small | Medium | Large), `minimumIntentScore` (`0–100`, default `0`), `startDate`, `endDate`, `status` (Draft | Active | Completed, default Draft), `targetEnquiryGoal` (default `5`), `createdBy` → `Users` (required), and `isArchived` (default false).
+- Uses timestamps.
 - Indexes: `{ status: 1, isArchived: 1 }`, `{ createdBy: 1 }`.
+- Admins and Marketing Managers own campaign writes and audience mutations. Sales Managers and Sales Representatives can read only campaigns/accounts tied to their own active, non-archived companies.
+- Audience matching is case-insensitive exact matching for industry/location and filters on company size and intent threshold. Company eligibility, archival, and sales ownership scoping are queried through the Company service boundary.
 
 ## 7. `CampaignAccounts`
 
-- Fields: `campaignId` → `Campaigns` (required), `companyId` → `Companies` (required), `enquiriesCount` (default `0`), `convertedLeadsCount` (default `0`), and `addedAt`.
+- Fields: `campaignId` → `Campaigns` (required), `companyId` → `Companies` (required), `enquiriesCount` (default `0`, minimum `0`), `convertedLeadsCount` (default `0`, minimum `0`), and `addedAt` (default now).
+- Uses timestamps.
 - Indexes: unique `{ campaignId: 1, companyId: 1 }`; `{ companyId: 1 }`.
+- Enquiry and conversion counters represent campaign attribution; they are not inferred from generic Lead records because Leads do not have a campaign reference. Contacts targeted are counted from current Contacts for active associated companies. Campaign conversion rate is converted leads divided by enquiries (zero if there are no enquiries).
+- Adding selected/all-matching companies is idempotent. Only active, non-archived, role-permitted companies are eligible; later archival hides an association from current audience and metrics without deleting historical membership.
 
 ## 8. `Tasks`
 

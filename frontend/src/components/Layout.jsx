@@ -9,7 +9,7 @@ export default function Layout() {
         <NavLink to="/profile" className="text-xl font-bold">LeadLoom</NavLink>
         <nav className="flex items-center gap-4 text-sm">
           <NavLink to="/profile">Profile</NavLink><NavLink to="/companies">Companies</NavLink>
-          <NavLink to="/contacts">Contacts</NavLink><NavLink to="/leads">Leads</NavLink><NavLink to="/demo-erp">Demo ERP</NavLink>
+          <NavLink to="/contacts">Contacts</NavLink><NavLink to="/leads">Leads</NavLink><NavLink to="/campaigns">Campaigns</NavLink><NavLink to="/demo-erp">Demo ERP</NavLink>
           {manager && <><NavLink to="/users">Users</NavLink><NavLink to="/assignment-requests">Assignment Requests</NavLink></>}
           <span className="hidden text-white/75 sm:inline">{user.role}</span>
           <button onClick={logout} className="border border-white/40 px-3 py-1">Sign out</button>

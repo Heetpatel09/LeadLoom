@@ -170,6 +170,42 @@ export const listCompanies = async (actor, query) => {
   return { companies: items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 };
 
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const campaignCompanyScope = (actor) => {
+  if (['Admin', 'Marketing Manager'].includes(actor.role)) return { isArchived: false };
+  if (actor.role === 'Sales Manager') return { assignedManager: actor._id, isArchived: false };
+  if (actor.role === 'Sales Representative') return { assignedTo: actor._id, isArchived: false };
+  throw new AppError('You are not authorized to view campaign companies', 403);
+};
+
+const campaignAudienceQuery = (actor, criteria = {}) => {
+  const query = campaignCompanyScope(actor);
+  if (criteria.targetIndustry) query.industry = new RegExp(`^${escapeRegex(criteria.targetIndustry)}$`, 'i');
+  if (criteria.targetLocation) query.location = new RegExp(`^${escapeRegex(criteria.targetLocation)}$`, 'i');
+  if (criteria.targetCompanySizes?.length) query.companySize = { $in: criteria.targetCompanySizes };
+  query.intentScore = { $gte: criteria.minimumIntentScore ?? 0 };
+  if (criteria.companyIds) query._id = { $in: criteria.companyIds };
+  return query;
+};
+
+export const findCampaignAudienceCompanies = async (actor, criteria = {}, { page = 1, limit = 20, all = false } = {}) => {
+  const query = campaignAudienceQuery(actor, criteria);
+  const total = await Company.countDocuments(query);
+  let candidatesQuery = Company.find(query).sort({ name: 1, _id: 1 });
+  if (!all) candidatesQuery = candidatesQuery.skip((page - 1) * limit).limit(limit);
+  const companies = await candidatesQuery.select('name industry location companySize intentScore').lean();
+  return {
+    companies,
+    pagination: all ? null : { page, limit, total, totalPages: Math.ceil(total / limit) }
+  };
+};
+
+export const findEligibleCampaignCompanyIds = async (actor, companyIds = null) => {
+  const criteria = companyIds ? { companyIds } : {};
+  return Company.find(campaignAudienceQuery(actor, criteria)).distinct('_id');
+};
+
 export const getCompany = async (actor, id) => {
   if (!isObjectId(id)) throw new AppError('Invalid company identifier', 400);
   const company = await Company.findById(id)

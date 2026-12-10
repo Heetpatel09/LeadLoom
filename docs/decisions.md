@@ -63,3 +63,10 @@
 **Decision:** A visitor returning in a distinct session after a previous tracked visit can generate one `Repeated Visit` event during each `SCORE_COOLDOWN_MINUTES` interval (default 30). A newly recorded repeated-visit event starts/resets the next interval.
 **Why:** It records return behavior while limiting repeated signals inside the cooldown.
 **Consequence:** Activity ingestion stores events only; it does not calculate intent points or mutate Company scores.
+
+## ADR-010: Deterministic campaign audience and attribution
+
+**Status:** Accepted for Module 6.
+**Decision:** Campaign audience matching uses the Company service boundary and includes only non-archived companies within the actor's permitted ownership scope. Campaign-account additions are idempotent under the unique `{ campaignId, companyId }` index. Campaign-attributed enquiries and conversions use explicit CampaignAccount counters; the campaign conversion rate is `convertedLeadsCount / enquiriesCount * 100`, or zero when no enquiries exist.
+**Why:** The Campaign module must not duplicate Company archival/ownership rules, and existing Lead documents do not identify their originating campaign. Inferring attribution from all leads belonging to targeted companies would overstate campaign outcomes.
+**Consequence:** Marketing Managers and Admins own campaign writes and audience mutations. Sales Managers and Sales Representatives receive read-only data scoped to their active, non-archived companies. Section 12.5 AI Campaign Generator remains deferred until deterministic core verification and completion of the eight core modules.

@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-This architecture record tracks LeadLoom against the MarketPulse specification. Modules 1–5 (authentication/users/RBAC, companies/accounts, contacts/leads, website activity/visitor tracking, and deterministic intent scoring) have been implemented; Modules 6–8, Section 12 AI integrations, and Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) remain planned.
+This architecture record tracks LeadLoom against the MarketPulse specification. Modules 1–6 (authentication/users/RBAC, companies/accounts, contacts/leads, website activity/visitor tracking, deterministic intent scoring, and deterministic marketing campaigns) have been implemented; Modules 7–8, Section 12 AI integrations, and Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) remain planned.
 
 ## System shape
 
@@ -24,7 +24,7 @@ Secrets and database connectivity remain server-side. The client consumes API re
 | 3. Contact & Lead Management | contacts, leads, notes, approvals, follow-ups | company/contact/user references are validated | 12.2 AI Sales Assistant |
 | 4. Activity & Visitor Tracking | demo ERP events, visitor intake, activity retrieval, manager routing requests | normalizes activity and delegates Company/Contact/Lead writes to their services | None specified |
 | 5. Buying Intent Scoring | scoring, cooldown, deduplication, score timeline | consumes persisted eligible activities on explicit session finalization | 12.4 Advanced Intent Scoring (deferred) |
-| 6. Marketing Campaigns | campaigns, audience selection, campaign accounts | queries eligible companies; does not own company records | 12.5 AI Campaign Generator |
+| 6. Marketing Campaigns | campaigns, audience selection, campaign accounts, deterministic performance metrics | uses the Company service boundary for active-company matching and role-scoped company visibility; does not own company records | 12.5 AI Campaign Generator (deferred) |
 | 7. Analytics Dashboard | server-side KPI/chart aggregations | read-only aggregation over domain collections | 12.1 AI-Powered Account Summary |
 | 8. Tasks & Notifications | tasks, persisted notifications, future socket delivery | subscribes to domain events through explicit services | None specified |
 | 9. Frontend and Web Design | frontend webpage layout structure and visual layout | consumes existing API contracts and backend-enforced permissions | None specified |
@@ -64,6 +64,12 @@ Scores are clamped to `0–100`: `0–39` is Low Intent, `40–69` Medium Intent
 `SCORE_COOLDOWN_MINUTES` defaults to `30` and accepts `0` to disable retention between completed cycles. Expiry alone does not clear or recompute a stored score. The first later activity session is scored against a fresh zero baseline when finalized; until that finalization, the previous score and tier remain stored. A repeated close is idempotent, and further activity for an already finalized company/session is rejected. Module 4 infers a `Repeated Visit` when the same visitor starts a distinct session after a prior visit and applies the same cooldown setting.
 
 The deterministic Module 5 core is implemented. Section 12.4 Advanced Intent Scoring remains deferred until the eight core modules are complete; it must not alter deterministic score ownership, authorization, or fallback behavior.
+
+## Deterministic campaign management
+
+Module 6 owns `/api/campaigns`, `Campaign`, and `CampaignAccount`. Admins and Marketing Managers may create/update/archive campaigns, change status, preview matching companies, select accounts, add all matches, and maintain campaign-attributed enquiry/conversion counters. Sales Managers and Sales Representatives have read-only campaign access, with campaign visibility and account metrics restricted to associations for their active, non-archived companies. Company criteria and ownership checks stay inside the Company service boundary; campaign selection cannot attach archived or out-of-scope companies.
+
+Campaign KPIs are computed from persisted CampaignAccount and Contact records. `enquiriesCount` and `convertedLeadsCount` are explicit campaign-attributed counters because Lead records have no campaign reference; conversion rate is converted leads divided by enquiries, and is zero when enquiries are zero. Section 12.5 AI Campaign Generator remains deferred until the deterministic core is verified and all eight core modules are complete.
 
 ## AI boundary and fallback behavior
 
