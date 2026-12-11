@@ -51,3 +51,38 @@ Added the shared shell and reusable UI primitives; refined the existing public, 
 ### 5. Explainability & Next Steps
 
 Module 9 owns visual structure and presentation only. The client continues to send CRUD, analytics, activity, and notification operations through the same APIs; backend services remain authoritative for role access, assignment, scoring, and data. A candidate can explain the shell composition (`Topbar` + `Sidebar` + `Outlet`), reusable UI primitives, and the decision not to invent an unsupported filter. Recommended next step: run the existing application against a disposable MongoDB and perform a browser walkthrough for each role; consider the unassigned-company filter only through a separately approved API change.
+
+## Task 09.1 — Analytics Dashboard Refinement
+
+### Prompt & Scope Summary
+
+Refined `/dashboard` for chart-grid balance and month-label readability. Inspected the existing dashboard and canonical Task 07/Task 09 documentation. Updated this task record, [README.md](../../README.md), and [task-07-analytics-dashboard.md](./task-07-analytics-dashboard.md). Changes remain frontend-only.
+
+### Changes Made
+
+- Removed the `High-intent companies` chart panel. Kept the `High Intent Accounts` KPI card.
+- Placed `Sales representative performance` beside `Monthly lead generation` across role-based chart orders. The remaining final chart spans both columns at desktop widths to remove the empty trailing grid slot.
+- Formatted `YYYY-MM` labels as `Jan 2026`, etc., and `MM` labels as abbreviated month names. Unexpected values fall back to the original label; missing values render empty.
+- Preserved backend endpoint/aggregation response shape, role-scoped data, existing colors, Inter typography, and tabular numerals.
+
+### Commands & Verification
+
+- `npm run build --workspace=frontend` — passed; Vite transformed 89 modules.
+- `npm test` — passed; 8 suites / 52 tests. Jest printed its configured Node experimental VM Modules warning.
+- `git diff --check` — passed with no whitespace errors.
+- No live MongoDB, browser visual walkthrough, or end-to-end role journey was run.
+
+### Edge Cases, Risks & Assumptions
+
+- **Verified:** UI source retains the `High Intent Accounts` KPI and formats supported month values without changing API usage. Unmatched string values are passed through as-is; nullish values render as an empty label.
+- **Candidate-reported:** Dashboard roles, required visual tokens, and no-backend-change boundary follow the Task 09.1 request.
+- **Unknown:** Browser-level visual balance and role-specific display against live records are not verified; automated tests cover backend/API behavior, not React rendering.
+- The frontend still receives the `highIntentCompanies` analytics dataset from the existing API but no longer renders it as a dashboard chart.
+
+### Explainability & Next Steps
+
+The month formatter is display-only, so the server continues to return the same aggregation data. The KPI remains independent of the removed chart, and backend authorization/scoping still determines each role's metrics. Recommended next step: perform a browser walkthrough of the four roles if visual verification is required.
+
+## Task 09.2 — Demo ERP Workspace Navigation
+
+Added a role-aware link in the Demo ERP header: authenticated users see **Back to Dashboard** (`/dashboard`), and public visitors see **Workspace Sign In** (`/login`). The React Router link does not change the simulated page/session state or invoke activity tracking; existing tracking and session-finalization behavior are unchanged. No backend files, API contracts, or dependencies were changed.

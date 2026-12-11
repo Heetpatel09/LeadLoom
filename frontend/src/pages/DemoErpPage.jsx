@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 
 const visitorStorageKey = 'leadloom.demo.visitorId';
@@ -32,6 +34,7 @@ const storedSessionId = () => {
 };
 
 export default function DemoErpPage() {
+  const { user } = useAuth();
   const [page, setPage] = useState('Home');
   const [visitorId, setVisitorId] = useState(() => storedId(window.localStorage, visitorStorageKey));
   const [sessionId, setSessionId] = useState(storedSessionId);
@@ -187,9 +190,14 @@ export default function DemoErpPage() {
 
   return <div className="min-h-screen bg-alice font-sans text-charcoal">
     <header className="bg-charcoal text-white">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5">
         <div><p className="text-xs uppercase tracking-[0.2em] text-white/65">LeadLoom Demo</p><p className="text-lg font-bold">Jewellery ERP</p></div>
-        <nav className="flex flex-wrap gap-1">{pages.map((item) => <button key={item} onClick={() => { setPage(item); setError(''); setMessage(''); }} className={`rounded px-3 py-2 text-sm ${page === item ? 'bg-cyan text-white' : 'text-white/80 hover:bg-white/10'}`}>{item}</button>)}</nav>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <nav className="flex flex-wrap gap-1">{pages.map((item) => <button key={item} onClick={() => { setPage(item); setError(''); setMessage(''); }} className={`rounded px-3 py-2 text-sm ${page === item ? 'bg-cyan text-white' : 'text-white/80 hover:bg-white/10'}`}>{item}</button>)}</nav>
+          <Link to={user ? '/dashboard' : '/login'} className="whitespace-nowrap rounded-lg bg-alice px-4 py-2 text-sm font-semibold text-dark-cyan transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alice">
+            {user ? 'Back to Dashboard' : 'Workspace Sign In'}
+          </Link>
+        </div>
       </div>
     </header>
     <main className="mx-auto max-w-7xl space-y-6 px-5 py-6">

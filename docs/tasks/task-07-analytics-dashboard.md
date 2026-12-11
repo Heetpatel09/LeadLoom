@@ -15,9 +15,17 @@ Implement Module 7 as a read-only analytics layer over the existing Company, Con
 
 ## Implemented frontend
 
-- Added protected `/dashboard` with all eight API-backed KPI cards and six datasets rendered as compact responsive bar/list charts, including the 2–3 item high-intent company selector.
+- Added protected `/dashboard` with all eight API-backed KPI cards and the analytics datasets rendered as compact responsive bar/list charts. The dashboard initially included the high-intent company selector; Task 09.1 removes that chart panel while retaining the `High Intent Accounts` KPI. The API response and its six chart datasets are unchanged.
 - Added Dashboard navigation and a light workspace shell with desktop sidebar and mobile navigation. Dashboard metrics use tabular numerals; shared Charcoal, Dark Cyan, Alice Blue, and Inter design tokens are used.
 - Pipeline values are formatted as grouped numbers without a currency symbol because the Lead schema does not define a currency unit.
+
+## Task 09.1 frontend refinement
+
+Verified 11 December 2026: `/dashboard` no longer renders a `High-intent companies` chart panel. The separate `High Intent Accounts` KPI remains in the top summary grid. The frontend formats `YYYY-MM` values as short month names plus year (for example, `Jan 2026`) and `MM` values as short month names; unrecognized or missing values safely fall back to their original/empty label. No backend aggregation or API response shape changed.
+
+The five remaining chart panels are role-ordered with `Monthly lead generation` beside `Sales representative performance`; the final panel spans both desktop grid columns to avoid an empty trailing slot. The existing role-scoped performance dataset and all design tokens remain unchanged.
+
+Task 09.1 verification: `npm run build --workspace=frontend` passed (89 modules transformed), `npm test` passed 8 suites / 52 tests, and `git diff --check` passed. No live MongoDB or browser end-to-end/visual check was run.
 
 ## Verification
 
