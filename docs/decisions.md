@@ -43,12 +43,12 @@
 **Decision:** `docs/architecture.md` and `docs/database-design.md` are canonical. Existing root-level uppercase notes are retained as historical inputs but should not be edited as authoritative design documents.  
 **Why:** The task specifies stable paths and task records live under `docs/tasks/`.
 
-## ADR-007: Add Module 9 (Frontend and Web Design) for layout modifications
+## ADR-007: Module 9 (Frontend and Web Design) for layout modifications
 
-**Status:** Accepted.  
-**Decision:** Add **Module 9: Frontend and Web Design** to cover frontend webpage layout modifications across existing views, keeping backend business logic, RBAC, and database schemas unchanged unless a layout change explicitly requires a schema or API adjustment.  
-**Why:** Separates layout/page-structure changes from core domain logic while keeping token-conscious manual doc updates explicit.  
-**Consequence:** Layout updates must preserve backend-enforced RBAC/scoping and keep `#484747`, `#2D898B`, and `#DBEEFA` tokens and `Inter` / `tabular-nums` typography consistent.
+**Status:** Accepted and implemented.
+**Decision:** **Module 9: Frontend and Web Design** covers frontend webpage layout modifications across existing views. It consumes existing API contracts and keeps backend business logic, RBAC, API contracts, and database schemas unchanged.
+**Why:** Separates layout/page-structure changes from core domain logic while keeping token-conscious manual doc updates explicit.
+**Consequence:** Layout updates preserve backend-enforced RBAC/scoping and use `#484747`, `#2D898B`, and `#DBEEFA` tokens with `Inter` / `tabular-nums` typography. An unassigned-company list filter remains unavailable until the existing Company API exposes it; the frontend must not present page-local filtering as a complete server-side filter.
 
 ## ADR-008: Website enquiry company matching and manager routing
 

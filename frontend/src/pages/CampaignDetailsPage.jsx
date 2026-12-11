@@ -9,6 +9,7 @@ import {
   updateCampaignArchive,
   updateCampaignStatus
 } from '../services/campaignApi.js';
+import StatusBadge from '../components/ui/StatusBadge.jsx';
 
 const KPI = ({ label, value, suffix = '' }) => <div className="rounded-lg border border-slate-200 bg-white p-4"><p className="text-sm text-slate-600">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums text-charcoal">{value}{suffix}</p></div>;
 
@@ -116,7 +117,7 @@ export default function CampaignDetailsPage() {
     {error && <div role="alert" className="rounded border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-700">{error}</div>}
     {notice && <div className="rounded border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm text-emerald-800">{notice}</div>}
     <section className="rounded-lg border border-slate-200 bg-white p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-3"><h1 className="text-2xl font-bold text-charcoal">{campaign.name}</h1><span className="rounded-full bg-alice px-3 py-1 text-sm font-semibold">{campaign.status}</span>{campaign.isArchived && <span className="rounded-full bg-slate-100 px-3 py-1 text-sm">Archived</span>}</div><p className="mt-2 max-w-3xl text-sm text-slate-600">{campaign.description || 'No campaign description.'}</p></div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-3"><h1 className="text-2xl font-bold text-charcoal">{campaign.name}</h1><StatusBadge>{campaign.status}</StatusBadge>{campaign.isArchived && <StatusBadge>Inactive</StatusBadge>}</div><p className="mt-2 max-w-3xl text-sm text-slate-600">{campaign.description || 'No campaign description.'}</p></div>
         {canManage && <div className="flex flex-wrap gap-2"><button onClick={archive} disabled={saving} className="border border-slate-300 text-sm">{campaign.isArchived ? 'Restore campaign' : 'Archive campaign'}</button>{campaign.isArchived && <button onClick={removeCampaign} disabled={saving} className="bg-red-700 text-sm text-white">Delete campaign</button>}</div>}
       </div>
       <div className="mt-5 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -124,7 +125,7 @@ export default function CampaignDetailsPage() {
         <div><p className="text-xs uppercase tracking-wide text-slate-500">Target location</p><p>{campaign.targetLocation || 'Any'}</p></div>
         <div><p className="text-xs uppercase tracking-wide text-slate-500">Company sizes</p><p>{campaign.targetCompanySizes?.join(', ') || 'Any'}</p></div>
         <div><p className="text-xs uppercase tracking-wide text-slate-500">Minimum intent</p><p className="tabular-nums">{campaign.minimumIntentScore} / 100</p></div>
-        <div><p className="text-xs uppercase tracking-wide text-slate-500">Campaign period</p><p>{campaign.startDate ? new Date(campaign.startDate).toLocaleDateString() : 'No start'} – {campaign.endDate ? new Date(campaign.endDate).toLocaleDateString() : 'No end'}</p></div>
+        <div><p className="text-xs uppercase tracking-wide text-slate-500">Campaign period</p><p>{campaign.startDate ? <time dateTime={campaign.startDate}>{new Date(campaign.startDate).toLocaleDateString()}</time> : 'No start'} – {campaign.endDate ? <time dateTime={campaign.endDate}>{new Date(campaign.endDate).toLocaleDateString()}</time> : 'No end'}</p></div>
         <div><p className="text-xs uppercase tracking-wide text-slate-500">Enquiry goal</p><p className="tabular-nums">{campaign.targetEnquiryGoal}</p></div>
         <div><p className="text-xs uppercase tracking-wide text-slate-500">Created by</p><p>{campaign.createdBy?.name || 'Unknown'}</p></div>
       </div>

@@ -38,7 +38,7 @@ export default function RegisterPage() {
       <Field label="Password (8+ characters)" type="password" value={form.password} onChange={(password) => setForm({ ...form, password })} />
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Account role</legend>
-        <p className="text-sm text-slate-600">Choose one role. Your account will remain pending until approved.</p>
+        <p className="text-sm text-slate-600">Choose your requested role. Registration creates an inactive account; you will not receive a sign-in token until an administrator activates it.</p>
         {roles.map((role) => <label key={role} className="flex items-center gap-2 text-sm">
           <input
             required

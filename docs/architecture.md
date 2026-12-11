@@ -2,13 +2,13 @@
 
 ## Scope and status
 
-This architecture record tracks LeadLoom against the MarketPulse specification. Deterministic Modules 1–8 (authentication/users/RBAC, companies/accounts, contacts/leads, website activity/visitor tracking, intent scoring, marketing campaigns, analytics, and tasks/notifications) are implemented. Section 12 AI integrations remain deferred, and Module 9 (**Frontend and Web Design**, modifying frontend webpage layouts) remains planned.
+This architecture record tracks LeadLoom against the MarketPulse specification. Deterministic Modules 1–8 (authentication/users/RBAC, companies/accounts, contacts/leads, website activity/visitor tracking, intent scoring, marketing campaigns, analytics, and tasks/notifications) are implemented. Module 9 (**Frontend and Web Design**) is implemented as a frontend-only presentation layer over the existing APIs. Section 12 AI integrations remain deferred.
 
 ## System shape
 
 The planned system has four independently deployable concerns:
 
-1. **React client and demo ERP website** — authenticated workspace views plus public/demo pages that submit website activity through an API.
+1. **React client and demo ERP website** — a shared responsive authenticated workspace shell plus public/demo pages that submit website activity through existing APIs.
 2. **Express API** — authentication, authorization, deterministic domain rules, CRUD endpoints, aggregation endpoints, and input validation.
 3. **MongoDB** — the ten persisted collections described in [database-design.md](database-design.md).
 4. **Socket.IO notification channel** — authenticated real-time delivery for persisted notifications; MongoDB remains the source of truth and Socket.IO is never the only record of an important event.
@@ -27,9 +27,11 @@ Secrets and database connectivity remain server-side. The client consumes API re
 | 6. Marketing Campaigns | campaigns, audience selection, campaign accounts, deterministic performance metrics | uses the Company service boundary for active-company matching and role-scoped company visibility; does not own company records | 12.5 AI Campaign Generator (deferred) |
 | 7. Analytics Dashboard | server-side KPI/chart aggregations | read-only, role-scoped aggregation over domain collections | 12.1 AI-Powered Account Summary (deferred) |
 | 8. Tasks & Notifications | scoped tasks, persisted notifications, reminder checks, socket delivery | subscribes to domain events through explicit notification service calls | None specified |
-| 9. Frontend and Web Design | frontend webpage layout structure and visual layout | consumes existing API contracts and backend-enforced permissions | None specified |
+| 9. Frontend and Web Design | shared responsive application shell, role-filtered navigation, reusable presentation primitives, and existing workspace page layouts | consumes existing API contracts; backend remains authoritative for authorization and data scope | None specified |
 
-Modules may reference stable identifiers owned by another module, but may not duplicate another module's rules or mutate its records indirectly. Cross-module effects (for example, a lead assignment notification) should pass through a narrow service/event boundary. Module 9 modifies frontend webpage layouts over existing/planned views and must not alter backend business rules, RBAC, or database schemas unless explicitly approved.
+Modules may reference stable identifiers owned by another module, but may not duplicate another module's rules or mutate its records indirectly. Cross-module effects (for example, a lead assignment notification) should pass through a narrow service/event boundary. Module 9 modifies frontend webpage layouts over existing views and does not alter backend business rules, RBAC, API contracts, or database schemas. It uses the `#484747`, `#2D898B`, and `#DBEEFA` palette with Inter typography and tabular numerals.
+
+The authenticated workspace uses a 64px white top bar, role-filtered 240px sidebar, and Alice Blue canvas. Shared primitives cover KPI cards, semantic badges, data tables, sticky filter/sort toolbars, and modal dialogs. `/requests` is a frontend alias for the existing manager assignment-request workflow; `/assignment-requests` remains supported. Company details compose existing Company, intent, Activity, Contact, and Lead reads into the account view. The Company list API does not currently support an unassigned-account filter; the UI does not approximate one client-side.
 
 The public demo ERP at `/demo-erp` posts visitor events to Module 4. Activity ingestion stores normalized events and does not calculate Module 5 intent points. On page close or explicit simulated session completion, the client sends a keepalive session-finalization request; Module 5 deduplicates and scores the session's company-linked activities on the backend. Visitor enquiries resolve a Company by exact normalized website host; new companies are created with their required initial Contact, and Leads are created through the Module 3 service boundary. Sales Manager routing state is persisted separately, with notification records for pending requests and unassigned fallback.
 

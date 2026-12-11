@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext.jsx';
+import FilterSortToolbar from '../components/ui/FilterSortToolbar.jsx';
+import StatusBadge from '../components/ui/StatusBadge.jsx';
 
 const TYPES = [
   'HIGH_INTENT', 'LEAD_ASSIGNED', 'TASK_DUE_SOON', 'LEAD_STATUS_CHANGED', 'CAMPAIGN_TARGET_REACHED',
@@ -64,22 +66,22 @@ export default function NotificationsPage() {
       <button className="secondary" disabled={!unreadCount} onClick={handleReadAll}>Mark all as read</button>
     </div>
     {(error || notificationError) && <div role="alert" className="message error">{error || notificationError}</div>}
-    <div className="sticky top-[73px] z-10 grid gap-2 rounded border-b border-slate-200 bg-white p-3 md:grid-cols-2">
+    <FilterSortToolbar className="grid gap-2 md:grid-cols-2">
       <select aria-label="Filter notifications" value={filters.isRead} onChange={(event) => { setFilters({ ...filters, isRead: event.target.value }); setPage(1); }}>
         <option value="">All notifications</option><option value="false">Unread</option><option value="true">Read</option>
       </select>
       <select aria-label="Filter by notification type" value={filters.type} onChange={(event) => { setFilters({ ...filters, type: event.target.value }); setPage(1); }}>
         <option value="">All types</option>{TYPES.map((type) => <option key={type}>{type}</option>)}
       </select>
-    </div>
+    </FilterSortToolbar>
     <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
       {filteredNotifications.map((item) => {
         const href = entityLink(item);
         const content = <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div><div className="flex flex-wrap items-center gap-2"><strong className="text-charcoal">{item.title}</strong><span className="rounded-full bg-alice px-2 py-1 text-xs text-dark-cyan">{item.type}</span>{!item.isRead && <span className="h-2 w-2 rounded-full bg-cyan" aria-label="Unread" />}</div><p className="mt-1 text-sm text-slate-600">{item.message}</p></div>
+          <div><div className="flex flex-wrap items-center gap-2"><strong className="text-charcoal">{item.title}</strong><StatusBadge>{item.type}</StatusBadge>{!item.isRead && <span className="h-2 w-2 rounded-full bg-cyan" aria-label="Unread" />}</div><p className="mt-1 text-sm text-slate-600">{item.message}</p></div>
           <time className="shrink-0 text-xs tabular-nums text-slate-500" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
         </div>;
-        return <article key={item._id} className={`p-4 ${item.isRead ? '' : 'bg-cyan/[0.03]'}`}>
+        return <article key={item._id} className={`p-4 ${item.isRead ? '' : 'bg-[#DBEEFA]/40'}`}>
           {href ? <Link to={href} onClick={() => { if (!item.isRead) handleRead(item._id); }} className="block rounded focus:outline-none focus:ring-2 focus:ring-cyan">{content}</Link> : content}
           {!item.isRead && <button className="mt-2 px-0 py-1 text-xs font-semibold text-cyan hover:underline" onClick={() => handleRead(item._id)}>Mark read</button>}
         </article>;

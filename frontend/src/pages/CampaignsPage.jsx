@@ -9,6 +9,7 @@ import {
   updateCampaign,
   updateCampaignArchive
 } from '../services/campaignApi.js';
+import StatusBadge from '../components/ui/StatusBadge.jsx';
 
 const EMPTY_CAMPAIGN = {
   name: '',
@@ -168,9 +169,9 @@ export default function CampaignsPage() {
       {canManage && <select aria-label="Filter archived campaigns" value={filters.isArchived} onChange={(event) => setFilters((current) => ({ ...current, isArchived: event.target.value }))}><option value="false">Active campaigns</option><option value="true">Archived campaigns</option></select>}
     </div>
     {campaigns.length ? <div className="grid gap-4 md:grid-cols-2">{campaigns.map((campaign) => <article key={campaign._id} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-charcoal">{campaign.name}</h2><p className="mt-1 text-sm text-slate-600">{campaign.description || 'No description'}</p></div><span className="rounded-full bg-alice px-3 py-1 text-xs font-semibold text-charcoal">{campaign.status}</span></div>
+      <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-charcoal">{campaign.name}</h2><p className="mt-1 text-sm text-slate-600">{campaign.description || 'No description'}</p></div><StatusBadge>{campaign.status}</StatusBadge></div>
       <p className="mt-4 text-sm text-slate-700">Audience: {campaign.targetIndustry || 'Any industry'} · {campaign.targetLocation || 'Any location'} · {campaign.targetCompanySizes?.join(', ') || 'Any size'} · Intent ≥ <span className="tabular-nums">{campaign.minimumIntentScore}</span></p>
-      <p className="mt-1 text-xs text-slate-500">{campaign.startDate ? new Date(campaign.startDate).toLocaleDateString() : 'No start date'} – {campaign.endDate ? new Date(campaign.endDate).toLocaleDateString() : 'No end date'}{campaign.isArchived ? ' · Archived' : ''}</p>
+      <p className="mt-1 text-xs text-slate-500">{campaign.startDate ? <time dateTime={campaign.startDate}>{new Date(campaign.startDate).toLocaleDateString()}</time> : 'No start date'} – {campaign.endDate ? <time dateTime={campaign.endDate}>{new Date(campaign.endDate).toLocaleDateString()}</time> : 'No end date'}{campaign.isArchived ? ' · Archived' : ''}</p>
       <div className="mt-4 flex flex-wrap gap-2"><Link to={`/campaigns/${campaign._id}`} className="rounded bg-cyan px-3 py-2 text-sm font-medium text-white">View details</Link>
         {canManage && <><button onClick={() => { setFormCampaign({ ...campaign, startDate: campaign.startDate || '', endDate: campaign.endDate || '' }); setShowForm(true); }} disabled={campaign.isArchived} className="border border-cyan px-3 py-2 text-sm text-cyan disabled:opacity-40">Edit</button><button onClick={() => openAudience(campaign)} disabled={campaign.isArchived} className="border border-slate-300 px-3 py-2 text-sm disabled:opacity-40">Manage audience</button><button onClick={() => toggleArchive(campaign)} className="border border-slate-300 px-3 py-2 text-sm">{campaign.isArchived ? 'Restore' : 'Archive'}</button></>}
       </div>

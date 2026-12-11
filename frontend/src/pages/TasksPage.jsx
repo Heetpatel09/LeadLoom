@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
+import FilterSortToolbar from '../components/ui/FilterSortToolbar.jsx';
+import StatusBadge from '../components/ui/StatusBadge.jsx';
 
 const STATUSES = ['Pending', 'In Progress', 'Completed', 'Overdue'];
 const EDITABLE_STATUSES = ['Pending', 'In Progress', 'Completed'];
@@ -11,7 +13,7 @@ const emptyForm = (user) => ({
   assignedTo: user.id,
   companyId: '',
   leadId: '',
-  dueDate: localDateTime(new Date(Date.now() + 24 * 60 * 60 * 1000)),
+  dueDate: localDateTime(new Date(Date.now() + 48 * 60 * 60 * 1000)),
   status: 'Pending'
 });
 
@@ -170,7 +172,7 @@ export default function TasksPage() {
     </div>
     {error && <div role="alert" className="message error">{error}</div>}
 
-    <div className="sticky top-[73px] z-10 grid gap-2 rounded border-b border-slate-200 bg-white p-3 md:grid-cols-3 xl:grid-cols-6">
+    <FilterSortToolbar className="grid gap-2 md:grid-cols-3 xl:grid-cols-6">
       <select aria-label="Filter by status" value={filters.status} onChange={(event) => { setFilters({ ...filters, status: event.target.value }); setPage(1); }}>
         <option>All</option>{STATUSES.map((status) => <option key={status}>{status}</option>)}
       </select>
@@ -187,14 +189,14 @@ export default function TasksPage() {
       <select aria-label="Sort due date" value={filters.order} onChange={(event) => { setFilters({ ...filters, order: event.target.value }); setPage(1); }}>
         <option value="asc">Due soonest</option><option value="desc">Due latest</option>
       </select>
-    </div>
+    </FilterSortToolbar>
 
     <div className="max-h-[calc(100vh-250px)] overflow-auto rounded border border-slate-200 bg-white">
       <table className="w-full text-left text-sm">
         <thead className="sticky top-0 bg-alice text-charcoal"><tr><th className="p-3">Task</th><th>Status</th><th>Assignee</th><th>Company / Lead</th><th className="tabular-nums">Due</th><th>Actions</th></tr></thead>
         <tbody>{tasks.map((task) => <tr key={task._id} id={task._id} className={`border-t hover:bg-alice/40 ${focusedId === task._id ? 'bg-cyan/10' : ''}`}>
           <td className="p-3"><div className="font-semibold">{task.title}</div>{task.description && <div className="mt-1 max-w-xs truncate text-xs text-slate-500">{task.description}</div>}</td>
-          <td><span className={`rounded-full px-2 py-1 text-xs font-semibold ${task.status === 'Overdue' ? 'bg-red-100 text-red-700' : task.status === 'Completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-alice text-charcoal'}`}>{task.status}</span></td>
+          <td><StatusBadge>{task.status}</StatusBadge></td>
           <td>{task.assignedTo?.name || '—'}</td>
           <td>{task.companyId?.name || '—'}{task.leadId?.title && <div className="text-xs text-slate-500">{task.leadId.title}</div>}</td>
           <td className="tabular-nums">{new Date(task.dueDate).toLocaleString()}</td>

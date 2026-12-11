@@ -36,6 +36,8 @@ export default function DemoErpPage() {
   const [visitorId, setVisitorId] = useState(() => storedId(window.localStorage, visitorStorageKey));
   const [sessionId, setSessionId] = useState(storedSessionId);
   const [companyId, setCompanyId] = useState(() => window.localStorage.getItem(companyStorageKey) || '');
+  const [websiteOpen, setWebsiteOpen] = useState(true);
+  const [signals, setSignals] = useState([]);
   const [form, setForm] = useState(initialForm);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -69,7 +71,9 @@ export default function DemoErpPage() {
     });
     pendingActivityRequests.current.add(trackingRequest);
     try {
-      await trackingRequest;
+      const result = await trackingRequest;
+      const recorded = [result.activity, result.repeatedVisit].filter(Boolean);
+      if (recorded.length) setSignals((current) => [...new Map([...recorded, ...current].map((item) => [item._id, item])).values()].slice(0, 10));
     } catch (trackingError) {
       setError(`Activity could not be recorded: ${trackingError.message}`);
     } finally {
@@ -84,9 +88,9 @@ export default function DemoErpPage() {
       Pricing: 'Pricing Page Visit'
     };
     const eventType = eventTypes[page];
-    if (!eventType) return;
+    if (!websiteOpen || !eventType) return;
     track(eventType, `/demo-erp/${page.toLowerCase()}`);
-  }, [page, sessionId, visitorId]);
+  }, [page, sessionId, visitorId, websiteOpen]);
 
   useEffect(() => {
     const onPageHide = () => {
@@ -109,14 +113,21 @@ export default function DemoErpPage() {
     };
   }, [sessionId, visitorId, companyId]);
 
-  const resetSession = async () => {
-    if (!await finalizeSession(sessionId)) return;
+  const toggleWebsite = async () => {
+    setError('');
+    if (websiteOpen) {
+      if (!await finalizeSession(sessionId)) return;
+      window.sessionStorage.setItem(closedSessionStorageKey, 'true');
+      setWebsiteOpen(false);
+      setMessage('Website closed. Reopen it to simulate a repeated visit.');
+      return;
+    }
     const nextSessionId = createId();
     window.sessionStorage.setItem(sessionStorageKey, nextSessionId);
     window.sessionStorage.removeItem(closedSessionStorageKey);
     setSessionId(nextSessionId);
-    setMessage('Session finalized and a new simulated visit session started.');
-    setError('');
+    setWebsiteOpen(true);
+    setMessage('Website reopened in a new session.');
   };
 
   const updateNested = (section, field, value) => {
@@ -139,6 +150,7 @@ export default function DemoErpPage() {
       const result = await submissionRequest;
       setCompanyId(result.company.id);
       window.localStorage.setItem(companyStorageKey, result.company.id);
+      setSignals((current) => [{ _id: `contact-${Date.now()}`, eventType: 'Contact Form Submission', visitedPage: '/demo-erp/contact', timestamp: new Date().toISOString() }, ...current].slice(0, 10));
       setMessage(`Thanks. Your enquiry was received for ${result.company.name}; assignment status: ${result.routing.status.toLowerCase()}.`);
       setForm(initialForm);
     } catch (submissionError) {
@@ -181,12 +193,14 @@ export default function DemoErpPage() {
       </div>
     </header>
     <main className="mx-auto max-w-7xl space-y-6 px-5 py-6">
-      <section className="sticky top-0 z-20 grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_1fr_auto]">
+      <section className="sticky top-0 z-20 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_1fr_1fr_auto]">
         <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Simulated visitor ID<input value={visitorId} onChange={(event) => { const nextVisitorId = event.target.value; setVisitorId(nextVisitorId); window.localStorage.setItem(visitorStorageKey, nextVisitorId); if (nextVisitorId !== visitorId) { setCompanyId(''); window.localStorage.removeItem(companyStorageKey); } }} className="mt-1 text-sm normal-case" /></label>
         <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Current session ID<input readOnly value={sessionId} className="mt-1 font-mono text-xs normal-case" /></label>
-        <button onClick={resetSession} className="secondary self-end">Simulate Reopen</button>
+        <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Simulated company ID<input value={companyId} onChange={(event) => { setCompanyId(event.target.value); window.localStorage.setItem(companyStorageKey, event.target.value); }} placeholder="Assigned after enquiry" className="mt-1 text-sm normal-case" /></label>
+        <button onClick={toggleWebsite} className="secondary self-end">{websiteOpen ? 'Close Website' : 'Reopen Website'}</button>
       </section>
       {(error || message) && <div className={`rounded-md px-4 py-3 text-sm ${error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}>{error || message}</div>}
+      {!websiteOpen ? <section className="rounded-xl border border-slate-200 bg-white p-12 text-center shadow-sm"><h1 className="text-2xl font-bold">Demo storefront is closed</h1><p className="mt-2 text-slate-600">Reopen the website to start a new simulated visitor session.</p></section> : <>
       <section className="grid gap-6 overflow-hidden rounded-xl bg-white shadow-sm lg:grid-cols-[1.1fr_0.9fr]">
         <div className="flex flex-col justify-center p-8 md:p-12">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan">LeadLoom for jewellery businesses</p>
@@ -217,6 +231,11 @@ export default function DemoErpPage() {
         <label className="text-sm md:col-span-2">How can we help?<textarea rows="4" maxLength="2000" value={form.message} onChange={(event) => setForm({ ...form, message: event.target.value })} className="mt-1 w-full rounded border border-slate-300 px-3 py-2" /></label>
         <button type="submit" disabled={submitting} className="primary md:col-span-2">{submitting ? 'Sending...' : 'Send enquiry'}</button>
       </form></section>}
+      </>}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Visitor signal log</h2><p className="text-sm text-slate-500">Successful events received from the activity API.</p></div><span className="text-xs tabular-nums text-slate-500">{signals.length} recent signals</span></div>
+        {signals.length ? <ol className="mt-3 divide-y divide-slate-100">{signals.map((signal) => <li key={signal._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><div><span className="font-medium">{signal.eventType}</span><span className="ml-2 text-slate-500">{signal.visitedPage}</span></div><time className="text-xs tabular-nums text-slate-500">{new Date(signal.timestamp).toLocaleString()}</time></li>)}</ol> : <p className="mt-3 text-sm text-slate-500">No successful visitor events in this page session yet.</p>}
+      </section>
     </main>
     <footer className="mt-10 bg-charcoal px-5 py-6 text-center text-sm text-white/70">LeadLoom demo ERP • Sample visitor tracking</footer>
   </div>;
